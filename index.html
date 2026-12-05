@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#0f172a" />
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="icon" href="./icons/app-icon.svg" type="image/svg+xml" />
-  <title>Item Posting Assistant v0.26.11.23.1</title>
+  <title>Item Posting Assistant v0.26.12.04.9</title>
   <style>
     :root{
       --bg:#0f172a;--panel:#111827;--soft:#1f2937;--text:#f8fafc;--muted:#cbd5e1;
@@ -429,7 +429,7 @@
 <body>
   <main class="app">
     <header>
-      <p class="eyebrow">v0.26.11.23.1 · Camera permission recovery</p>
+      <p class="eyebrow">v0.26.12.04.9 · Workstation reliability</p>
       <h1>Item Posting Assistant</h1>
       <p class="subtitle">Capture turntable photos, create inventory items, and generate Facebook Marketplace draft listings. Rear camera remains the primary capture path. This build adds a reviewable listing assistant foundation for structured details, stronger titles, search keywords, and future photo-based recognition.</p>
     </header>
@@ -542,6 +542,12 @@
         </div>
         <div class="card">
           <h2>Captured Photos</h2>
+          <section id="captureOriginalRecovery" class="result-box" aria-labelledby="captureOriginalRecoveryTitle" hidden>
+            <h3 id="captureOriginalRecoveryTitle">Original photos to download</h3>
+            <p class="note">The media library could not save these originals. Download them before reloading or closing this page, then check that the files open before clearing these copies.</p>
+            <div id="captureOriginalDownloads" class="actions"></div>
+            <button id="clearCaptureOriginalsBtn" class="secondary" type="button">Clear recovery copies</button>
+          </section>
           <div id="shotsGrid" class="shots"></div>
           <h3 style="margin-top:16px">Saved Sessions</h3><div id="sessionsList"></div>
         </div>
@@ -816,7 +822,7 @@
             <h3>Shared Google Workspace</h3>
             <p class="note">Use the same Google account on your phone and computer. This syncs lightweight inventory records through one JSON file in the Drive root folder. Full photos stay in Drive and browser-local camera media stays on the device that captured it.</p>
             <div id="googleWorkspaceStatus" class="note"></div>
-            <div class="actions"><button id="googleWorkspaceSyncBtn" class="success" type="button">Sync Workspace Both Ways</button><button id="googleWorkspacePullBtn" class="secondary" type="button">Pull + Merge from Drive</button><button id="googleWorkspacePushBtn" class="secondary" type="button">Push Local Workspace</button></div>
+            <div class="actions"><button id="googleWorkspaceSyncBtn" class="success" type="button">Sync Workspace Both Ways</button><button id="googleWorkspacePullBtn" class="secondary" type="button">Pull + Merge from Drive</button><button id="googleWorkspacePushBtn" class="secondary" type="button">Merge + Push to Drive</button></div>
           </div>
           <div class="sync-dashboard">
             <h3>Second-Device Setup Handoff</h3>
@@ -874,7 +880,7 @@
           <div id="googleSheetStatus" class="note"></div>
           <div class="actions"><button id="connectGoogleSheetBtn" class="success" type="button">Find/Create Sheet + Header</button></div>
           <h3 style="margin-top:16px">Google Sheet First Rows</h3>
-          <p class="note">Write ready inventory rows to the connected Sheet. Test mode writes 3 rows; full mode writes all readiness-passing rows and clears the old synced range first.</p>
+          <p class="note">Update rows by Item ID and add new items to the connected Sheet. Choose the first 3 ready items or all ready items. Other rows stay in place.</p>
           <div id="googleSheetRowsStatus" class="note"></div>
           <div class="actions"><button id="writeGoogleSheetRowsBtn" class="success" type="button">Write First 3 Ready Rows</button><button id="writeAllGoogleSheetRowsBtn" class="success" type="button">Write All Ready Rows</button></div>
           <h3 style="margin-top:16px">Google Sync Dry Run</h3>
@@ -916,7 +922,7 @@
             <button id="exportSoldReportBtn" class="secondary">Download Sold Items Report HTML</button>
             <button id="exportRebuildHtmlBtn" class="success">Download Viewable HTML Backup</button>
           </div>
-          <p class="note">Google Sheets/Drive support now includes test sign-in, folder creation, Sheet row writing, and cautious one-item photo upload batches. CSV and manifest exports remain available as rebuildable backups.</p>
+          <p class="note">The app data JSON includes inventory records and embedded previews. Keep a viewable HTML backup or Drive copies for photos stored separately in this browser.</p>
           </div>
           <div class="backup-group">
           <h3>Sales & Profit Summary</h3>
@@ -1065,7 +1071,7 @@
   <script>
   (()=>{
     'use strict';
-    const VERSION='v0.26.11.23.1';
+    const VERSION='v0.26.12.04.9';
     const LOCAL_PREVIEW_MAX_W=240,LOCAL_PREVIEW_MAX_H=180,LOCAL_PREVIEW_QUALITY=.48;
     const K={presets:'ipa_presets',selected:'ipa_selected_preset',shots:'ipa_current_shots',sessions:'ipa_sessions',items:'ipa_items',storagePresets:'ipa_storage_presets',storageLocationPhotos:'ipa_storage_location_photos',assistantRelaySettings:'ipa_assistant_relay_settings',aiUsageLog:'ipa_ai_usage_log',aiUsageSettings:'ipa_ai_usage_settings',googleSyncSettings:'ipa_google_sync_settings',googleWorkspaceState:'ipa_google_workspace_state',googleApiSetup:'ipa_google_api_setup',googleReconnectPreference:'ipa_google_reconnect_preference',deviceRole:'ipa_device_role',listingPreferences:'ipa_listing_preferences',listingReviewRules:'ipa_listing_review_rules',googleSyncHistory:'ipa_google_sync_history',googleSyncRunLog:'ipa_google_sync_run_log',lastTab:'ipa_last_tab'};
     const $=id=>document.getElementById(id);
@@ -1100,7 +1106,15 @@
     function bytesOfString(str){try{return new Blob([str||'']).size}catch{return String(str||'').length*2}}
     function approxLocalStorageBytes(){let total=0;try{for(let i=0;i<localStorage.length;i++){let k=localStorage.key(i);total+=bytesOfString(k)+bytesOfString(localStorage.getItem(k)||'')}}catch{}return total}
     function fmtBytes(bytes){if(!bytes)return '0 KB';let units=['B','KB','MB','GB'],i=0,n=bytes;while(n>=1024&&i<units.length-1){n/=1024;i++}return (i? n.toFixed(1):Math.round(n))+' '+units[i]}
-    async function storageEstimate(){if(navigator.storage?.estimate){try{return await navigator.storage.estimate()}catch{}}return {usage:approxLocalStorageBytes(),quota:null}}
+    async function storageEstimate(){
+      try{
+        const estimate=await navigator.storage?.estimate?.();
+        if(estimate&&Number.isSafeInteger(estimate.usage)&&estimate.usage>=0&&Number.isSafeInteger(estimate.quota)&&estimate.quota>0){
+          return estimate;
+        }
+      }catch{}
+      return {usage:approxLocalStorageBytes(),quota:null};
+    }
     const MEDIA_DB_NAME='ipa_media_library_v1';
     const MEDIA_STORE='media';
     const INVENTORY_CHECKPOINT_STORE='inventoryCheckpoints';
@@ -1130,12 +1144,16 @@
     }
     async function mediaPut(record){
       const db=await openMediaDb();
-      return new Promise((resolve,reject)=>{
-        const tx=db.transaction(MEDIA_STORE,'readwrite');
-        tx.objectStore(MEDIA_STORE).put(record);
-        tx.oncomplete=()=>{db.close();resolve(record.id)};
-        tx.onerror=()=>{db.close();reject(tx.error||new Error('Could not write media record.'))};
-      });
+      try{
+        return await new Promise((resolve,reject)=>{
+          const tx=db.transaction(MEDIA_STORE,'readwrite');
+          tx.oncomplete=()=>resolve(record.id);
+          tx.onabort=()=>reject(tx.error||new Error('Could not write media record.'));
+          tx.objectStore(MEDIA_STORE).put(record);
+        });
+      }finally{
+        db.close();
+      }
     }
     async function mediaGet(id){
       const db=await openMediaDb();
@@ -1343,12 +1361,20 @@
       Object.values(getStorageLocationPhotos()).forEach(add);
       return ids;
     }
+    function embeddedOriginalPhotoDataUrl(photo){
+      if(photo?.originalDataUrl)return photo.originalDataUrl;
+      return photo?.optimizedToThumbnail||photo?.remoteWorkspacePreview?'':photo?.dataUrl||'';
+    }
+    function canCopyEmbeddedOriginal(photo){
+      return !photo?.mediaId&&!photo?.fullPhotoMediaId&&!!embeddedOriginalPhotoDataUrl(photo);
+    }
     async function storePhotoInMediaLibrary(photo,meta){
-      if(!photo?.dataUrl)return null;
+      const dataUrl=embeddedOriginalPhotoDataUrl(photo);
+      if(!dataUrl)return null;
       const sourceKey=meta.sourceKey;
       const existing=(await mediaGetAll()).find(r=>r.sourceKey===sourceKey);
       if(existing)return existing.id;
-      const blob=dataUrlToBlob(photo.dataUrl);
+      const blob=dataUrlToBlob(dataUrl);
       const rec={
         id:photo.mediaId||id('media'),
         sourceKey,
@@ -1373,19 +1399,19 @@
         if($('mediaDbStatus'))$('mediaDbStatus').textContent='Copying current photos into IndexedDB media library...';
         let changed=false, copied=0;
         let shots=getShots();
-        for(let i=0;i<shots.length;i++){if(shots[i]?.dataUrl&&!shots[i].mediaId){await storePhotoInMediaLibrary(shots[i],{sourceKey:`current-shots:${i}:${shots[i].label||''}:${shots[i].dataUrl.length}`,kind:'current-capture',label:shots[i].label});changed=true;copied++;}}
+        for(let i=0;i<shots.length;i++){if(canCopyEmbeddedOriginal(shots[i])){await storePhotoInMediaLibrary(shots[i],{sourceKey:`current-shots:${i}:${shots[i].label||''}:${embeddedOriginalPhotoDataUrl(shots[i]).length}`,kind:'current-capture',label:shots[i].label});changed=true;copied++;}}
         if(changed)setShots(shots); changed=false;
         let sessions=read(K.sessions,[]);
-        for(const s of sessions){for(let i=0;i<(s.photos||[]).length;i++){let p=s.photos[i];if(p?.dataUrl&&!p.mediaId){await storePhotoInMediaLibrary(p,{sourceKey:`session:${s.id}:${i}:${p.label||''}:${p.dataUrl.length}`,kind:'saved-session-photo',label:p.label,itemTitle:s.name});changed=true;copied++;}}}
+        for(const s of sessions){for(let i=0;i<(s.photos||[]).length;i++){let p=s.photos[i];if(canCopyEmbeddedOriginal(p)){await storePhotoInMediaLibrary(p,{sourceKey:`session:${s.id}:${i}:${p.label||''}:${embeddedOriginalPhotoDataUrl(p).length}`,kind:'saved-session-photo',label:p.label,itemTitle:s.name});changed=true;copied++;}}}
         if(changed)safeWrite(K.sessions,sessions); changed=false;
         let items=getItems();
         for(const item of items){
-          for(let i=0;i<(item.photos||[]).length;i++){let p=item.photos[i];if(p?.dataUrl&&!p.mediaId){await storePhotoInMediaLibrary(p,{sourceKey:`item:${item.id}:photo:${i}:${p.label||''}:${p.dataUrl.length}`,kind:'inventory-photo',label:p.label,itemId:item.id,itemTitle:item.title});changed=true;copied++;}}
-          if(item.storagePhoto?.dataUrl&&!item.storagePhoto.mediaId){await storePhotoInMediaLibrary(item.storagePhoto,{sourceKey:`item:${item.id}:storage:${item.storage||''}:${item.storagePhoto.dataUrl.length}`,kind:'item-storage-photo',label:'Storage location photo',itemId:item.id,itemTitle:item.title,storageLocation:item.storage});changed=true;copied++;}
+          for(let i=0;i<(item.photos||[]).length;i++){let p=item.photos[i];if(canCopyEmbeddedOriginal(p)){await storePhotoInMediaLibrary(p,{sourceKey:`item:${item.id}:photo:${i}:${p.label||''}:${embeddedOriginalPhotoDataUrl(p).length}`,kind:'inventory-photo',label:p.label,itemId:item.id,itemTitle:item.title});changed=true;copied++;}}
+          if(canCopyEmbeddedOriginal(item.storagePhoto)){await storePhotoInMediaLibrary(item.storagePhoto,{sourceKey:`item:${item.id}:storage:${item.storage||''}:${embeddedOriginalPhotoDataUrl(item.storagePhoto).length}`,kind:'item-storage-photo',label:'Storage location photo',itemId:item.id,itemTitle:item.title,storageLocation:item.storage});changed=true;copied++;}
         }
         if(changed)setItems(items); changed=false;
         let locs=getStorageLocationPhotos();
-        for(const [loc,p] of Object.entries(locs)){if(p?.dataUrl&&!p.mediaId){await storePhotoInMediaLibrary(p,{sourceKey:`shared-storage:${loc}:${p.dataUrl.length}`,kind:'shared-storage-photo',label:'Shared storage location photo',storageLocation:loc});changed=true;copied++;}}
+        for(const [loc,p] of Object.entries(locs)){if(canCopyEmbeddedOriginal(p)){await storePhotoInMediaLibrary(p,{sourceKey:`shared-storage:${loc}:${embeddedOriginalPhotoDataUrl(p).length}`,kind:'shared-storage-photo',label:'Shared storage location photo',storageLocation:loc});changed=true;copied++;}}
         if(changed)setStorageLocationPhotos(locs);
         renderShots();renderSessions();renderInventory();if(selectedItemId)loadItem(selectedItemId);
         await renderMediaDbStats();refreshBackupViews();
@@ -1503,20 +1529,32 @@
         alert(`Selected item restore complete. ${restored} full photo${restored===1?'':'s'} restored.${missing?` ${missing} media record${missing===1?' was':'s were'} missing.`:''}`);
       }catch(e){alert('Could not restore selected item photos: '+(e?.message||e));console.error(e)}finally{const btn=$('restoreSelectedMediaBtn'); if(btn)btn.disabled=false;}
     }
-    async function originalPhotoDataUrlFromMedia(p){
-      if(!p) return '';
-      const mediaId=p.fullPhotoMediaId||p.mediaId;
-      if(mediaId){
-        try{const rec=await mediaGet(mediaId); if(rec?.blob) return await blobToDataUrl(rec.blob);}catch(e){console.warn('Could not read media for export',e)}
+    async function storedPhotoDataUrl(mediaId){
+      if(!mediaId)return '';
+      try{
+        const record=await mediaGet(mediaId);
+        return record?.blob?await blobToDataUrl(record.blob):'';
+      }catch(error){
+        console.warn('Could not read media for export',error);
+        return '';
       }
-      return p.originalDataUrl||p.dataUrl||p.thumbnailDataUrl||'';
+    }
+    async function originalPhotoDataUrlFromMedia(p){
+      if(!p)return '';
+      return await storedPhotoDataUrl(p.fullPhotoMediaId||p.mediaId)||p.originalDataUrl||p.dataUrl||p.thumbnailDataUrl||'';
     }
     async function bestPhotoDataUrlFromMedia(p){
-      if(!p) return '';
-      if(p.watermarkedMediaId){
-        try{const rec=await mediaGet(p.watermarkedMediaId);if(rec?.blob)return await blobToDataUrl(rec.blob)}catch(e){console.warn('Could not read watermarked media for export',e)}
-      }
-      return p.watermarkedDataUrl||p.watermarkedPreviewDataUrl||await originalPhotoDataUrlFromMedia(p);
+      if(!p)return '';
+      return await storedPhotoDataUrl(p.watermarkedMediaId)||p.watermarkedDataUrl||p.watermarkedPreviewDataUrl||await originalPhotoDataUrlFromMedia(p);
+    }
+    async function rebuildBackupPhoto(p){
+      if(!p)return {dataUrl:'',fromMedia:false};
+      const original=await storedPhotoDataUrl(p.fullPhotoMediaId||p.mediaId);
+      if(original)return {dataUrl:original,fromMedia:true};
+      if(p.originalDataUrl)return {dataUrl:p.originalDataUrl,fromMedia:false};
+      const watermark=await storedPhotoDataUrl(p.watermarkedMediaId);
+      const fallback=p.watermarkedDataUrl||p.dataUrl||p.watermarkedPreviewDataUrl||p.thumbnailDataUrl||'';
+      return {dataUrl:watermark||fallback,fromMedia:!!watermark};
     }
     async function exportSelectedItemFullBackup(){
       if(!selectedItemId){alert('Open/select an inventory item first, then export its full backup.');return;}
@@ -1647,6 +1685,10 @@
     $('toCaptureBtn').onclick=()=>showScreen('capture');
 
     // Camera - diagnostic-tested path
+    const CAPTURE_ANGLES=['Front','Right side','Back','Left side'];
+    const captureRecoveryOriginals=new Map();
+    const captureRecoveryFull='Download and clear the original photos in the recovery panel before taking more photos.';
+    let capturePhotosInProgress=0;
     let stream=null,capturing=false,cameraRequest=0;
     const video=$('video');
     function log(msg,obj){let line=`[${new Date().toLocaleTimeString()}] ${msg}`+(obj?'\n'+JSON.stringify(obj,null,2):'');$('cameraLog').textContent=line+'\n\n'+$('cameraLog').textContent.slice(0,2500)}
@@ -1707,16 +1749,74 @@
       return photo
     }
     async function captureCameraPhoto(label){
-      const captured=await cameraPhotoSources(label);
-      return attachOriginalPhotoMedia(captured.photo,captured.fullBlob,{sourceKey:`camera:${captured.photo.captureId}`,kind:'camera-high-quality-original',label})
+      if(captureRecoveryOriginals.size+capturePhotosInProgress>=CAPTURE_ANGLES.length)throw new Error(captureRecoveryFull);
+      capturePhotosInProgress++;
+      try{
+        const {photo,fullBlob}=await cameraPhotoSources(label);
+        const saved=await attachOriginalPhotoMedia(photo,fullBlob,{sourceKey:`camera:${photo.captureId}`,kind:'camera-high-quality-original',label});
+        if(!saved.highQualityOriginalAvailable){
+          captureRecoveryOriginals.set(photo.captureId,{label,blob:fullBlob});
+          renderCaptureOriginalRecovery();
+        }
+        return saved;
+      }finally{
+        capturePhotosInProgress--;
+      }
     }
-    function captureQualityText(photo){return photo?.highQualityOriginalAvailable?'high-quality original saved':'preview saved; original-quality browser storage was unavailable'}
+    function renderCaptureOriginalRecovery(){
+      const buttons=$('captureOriginalDownloads');
+      buttons.replaceChildren();
+      for(const [captureId,{label,blob}] of captureRecoveryOriginals){
+        const button=document.createElement('button');
+        button.type='button';
+        button.className='primary';
+        button.textContent=`Download ${label} original`;
+        button.onclick=()=>download(`item-posting-${safeName(label)}-original-${captureId}.jpg`,blob,'image/jpeg');
+        buttons.appendChild(button);
+      }
+      $('captureOriginalRecovery').hidden=!captureRecoveryOriginals.size;
+    }
+    $('clearCaptureOriginalsBtn').onclick=()=>{
+      if(!confirm('Clear the in-memory recovery copies? Keep the downloaded originals before continuing.'))return;
+      captureRecoveryOriginals.clear();
+      renderCaptureOriginalRecovery();
+    };
+    function captureQualityText(photo){return photo?.highQualityOriginalAvailable?'high-quality original saved':'preview saved; download the original from the recovery panel'}
     function buzz(){try{navigator.vibrate&&navigator.vibrate(80)}catch{}} function beep(){try{let C=window.AudioContext||window.webkitAudioContext;if(!C)return;let ac=new C(),o=ac.createOscillator(),g=ac.createGain();o.connect(g);g.connect(ac.destination);o.frequency.value=880;g.gain.value=.04;o.start();setTimeout(()=>{o.stop();ac.close()},90)}catch{}}
-    function renderShots(){let s=getShots(),g=$('shotsGrid');g.innerHTML='';if(!s.length){g.innerHTML='<div class="empty-state">No captures yet.</div>';return}s.forEach((sh,i)=>{let d=document.createElement('div');d.className='shot-card';d.innerHTML=`<img src="${sh.dataUrl}" alt="${sh.label}"><div class="shot-card-body"><strong>${sh.label}</strong><div class="actions"><button class="secondary" data-retake="${i}">Retake</button><button class="danger" data-del="${i}">Delete</button></div></div>`;g.appendChild(d)});g.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{let a=getShots();a.splice(Number(b.dataset.del),1);setShots(a)});g.querySelectorAll('[data-retake]').forEach(b=>b.onclick=async()=>{let a=getShots(),i=Number(b.dataset.retake);a[i]=await captureCameraPhoto(a[i].label);setShots(a)})}
+    function renderShots(){
+      const shots=getShots(), grid=$('shotsGrid');
+      grid.innerHTML='';
+      if(!shots.length){grid.innerHTML='<div class="empty-state">No captures yet.</div>';return}
+      shots.forEach((shot,index)=>{
+        const card=document.createElement('div'), label=shot.label||'Photo';
+        card.className='shot-card';
+        card.innerHTML=`<img src="${escapeAttr(shot.dataUrl||'')}" alt="${escapeAttr(label)}"><div class="shot-card-body"><strong>${escapeHtml(label)}</strong><div class="actions"><button class="secondary" data-retake>Retake</button><button class="danger" data-delete>Delete</button></div></div>`;
+        card.querySelector('[data-delete]').onclick=()=>{
+          const next=getShots();
+          next.splice(index,1);
+          setShots(next);
+        };
+        card.querySelector('[data-retake]').onclick=async()=>{
+          if(capturing)return;
+          const status=$('captureStatus');
+          try{
+            const replacement=await captureCameraPhoto(label);
+            const next=getShots();
+            if((next[index]?.captureId??next[index]?.dataUrl)!==(shot.captureId??shot.dataUrl))return;
+            next[index]=replacement;
+            if(setShots(next))status.textContent=`Retake captured: ${captureQualityText(replacement)}.`;
+          }catch(error){
+            status.textContent=`Retake incomplete. ${error.message}`;
+          }
+        };
+        grid.appendChild(card);
+      });
+    }
     async function autoCapture(){
       const preset=getSelectedPreset(), activeStream=stream;
-      if(!preset||capturing||!activeStream)return;
+      if(!preset||capturing||capturePhotosInProgress||!activeStream)return;
       const countdown=$('countdown'), bar=$('captureBar'), status=$('captureStatus');
+      if(captureRecoveryOriginals.size){status.textContent=captureRecoveryFull;return}
       const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
       const assertCamera=()=>{
         if(stream!==activeStream||!activeStream.active)throw new Error('Camera disconnected or stopped.');
@@ -1732,9 +1832,9 @@
           await delay(750);
         }
         countdown.style.display='none';
-        const labels=['Front','Right side','Back','Left side'], shots=[];
+        const shots=[];
         const start=performance.now();
-        for(const [index,label] of labels.entries()){
+        for(const [index,label] of CAPTURE_ANGLES.entries()){
           status.textContent='Waiting for '+label+' shot...';
           await delay(Math.max(0,preset.rotation*index*250-(performance.now()-start)));
           assertCamera();
@@ -1747,7 +1847,8 @@
         }
         if(!setShots(shots))throw new Error('Could not save the new photos.');
         const originalCount=shots.filter(shot=>shot.highQualityOriginalAvailable).length;
-        status.textContent='Capture complete. '+originalCount+' of '+shots.length+' high-quality originals saved; lightweight previews are ready.';
+        const recoveryNote=originalCount<shots.length?' Download the remaining originals from the recovery panel.':'';
+        status.textContent='Capture complete. '+originalCount+' of '+shots.length+' high-quality originals saved; lightweight previews are ready.'+recoveryNote;
       }catch(error){
         bar.style.width='0%';
         status.textContent='Capture incomplete. '+error.message+' Previous captures are unchanged.';
@@ -1757,7 +1858,30 @@
         updateCapturePresetInfo();
       }
     }
-    $('manualShotBtn').onclick=async()=>{let s=getShots(),shot=await captureCameraPhoto('Manual shot '+(s.length+1));s.push(shot);setShots(s);$('captureStatus').textContent=`Manual shot captured: ${captureQualityText(shot)}.`}; $('startAutoCaptureBtn').onclick=autoCapture; $('clearShotsBtn').onclick=()=>{if(confirm('Clear current captures?')){setShots([]);$('captureBar').style.width='0%';$('captureStatus').textContent='Current captures cleared.'}};
+    async function saveManualShot(){
+      if(capturing)return;
+      const activeStream=stream;
+      if(!activeStream?.active)return;
+      const button=$('manualShotBtn'), status=$('captureStatus');
+      if(button.disabled)return;
+      capturing=true;
+      button.disabled=true;
+      updateCapturePresetInfo();
+      try{
+        const previous=getShots();
+        const shot=await captureCameraPhoto('Manual shot '+(previous.length+1));
+        if(stream!==activeStream||!activeStream.active)throw new Error('Camera disconnected or stopped.');
+        if(!setShots([...getShots(),shot]))throw new Error('Could not save the new photo.');
+        status.textContent=`Manual shot captured: ${captureQualityText(shot)}.`;
+      }catch(error){
+        status.textContent=`Manual shot incomplete. ${error.message} Previous captures are unchanged.`;
+      }finally{
+        capturing=false;
+        if(stream===activeStream)button.disabled=!activeStream.active;
+        updateCapturePresetInfo();
+      }
+    }
+    $('manualShotBtn').onclick=saveManualShot; $('startAutoCaptureBtn').onclick=autoCapture; $('clearShotsBtn').onclick=()=>{if(confirm('Clear current captures?')&&setShots([])){$('captureBar').style.width='0%';$('captureStatus').textContent='Current captures cleared.'}};
     function cloneShots(shots){return (shots||[]).map(s=>({...s}))}
     function compressDataUrl(dataUrl,maxW=640,maxH=480,quality=.58){
       return new Promise(resolve=>{
@@ -1807,7 +1931,7 @@
       $('captureStatus').textContent=`Saved compressed session: ${name}${pruned?`; ${pruned} older saved session${pruned===1?'':'s'} trimmed`:''}.`;
       alert(`Capture session saved using compressed photos. It should now appear under Saved Sessions.${pruned?`\n\nSafe housekeeping also trimmed ${pruned} older saved session${pruned===1?'':'s'} to protect phone storage.`:''}`);
     } $('saveSessionBtn').onclick=saveSession;
-    function renderSessions(){let sessions=read(K.sessions,[]),el=$('sessionsList');el.innerHTML=sessions.length?'':'<div class="empty-state">No saved sessions yet.</div>';sessions.slice().reverse().forEach(s=>{let d=document.createElement('div');d.className='result-box';d.innerHTML=`<strong>${s.name}</strong><p class="note">${s.photos?.length||0} photos · ${new Date(s.createdAt).toLocaleString()}</p><div class="actions"><button class="secondary" data-load-session="${s.id}">Load Photos</button><button class="primary" data-item-session="${s.id}">Create Item</button></div>`;el.appendChild(d)});el.querySelectorAll('[data-load-session]').forEach(b=>b.onclick=()=>{let s=read(K.sessions,[]).find(x=>x.id===b.dataset.loadSession);if(!s)return;setShots(cloneShots(s.photos));$('sessionName').value=s.name||'';$('captureStatus').textContent=`Loaded saved session: ${s.name}`});el.querySelectorAll('[data-item-session]').forEach(b=>b.onclick=()=>{let s=read(K.sessions,[]).find(x=>x.id===b.dataset.itemSession);if(!s)return;createItemFromShots(cloneShots(s.photos),s.name||'Saved session item')})}
+    function renderSessions(){let sessions=read(K.sessions,[]),el=$('sessionsList');el.innerHTML=sessions.length?'':'<div class="empty-state">No saved sessions yet.</div>';sessions.slice().reverse().forEach(s=>{let d=document.createElement('div');d.className='result-box';d.innerHTML=`<strong>${escapeHtml(s.name||'Untitled session')}</strong><p class="note">${s.photos?.length||0} photos · ${new Date(s.createdAt).toLocaleString()}</p><div class="actions"><button class="secondary" data-load-session="${escapeAttr(s.id)}">Load Photos</button><button class="primary" data-item-session="${escapeAttr(s.id)}">Create Item</button></div>`;el.appendChild(d)});el.querySelectorAll('[data-load-session]').forEach(b=>b.onclick=()=>{let s=read(K.sessions,[]).find(x=>x.id===b.dataset.loadSession);if(!s)return;if(!setShots(cloneShots(s.photos)))return;$('sessionName').value=s.name||'';$('captureStatus').textContent=`Loaded saved session: ${s.name}`});el.querySelectorAll('[data-item-session]').forEach(b=>b.onclick=()=>{let s=read(K.sessions,[]).find(x=>x.id===b.dataset.itemSession);if(!s)return;createItemFromShots(cloneShots(s.photos),s.name||'Saved session item')})}
 
     // Inventory
     const MAX_AUTO_WORKFLOW_CHECKPOINTS_PER_ITEM=5;
@@ -1919,8 +2043,8 @@
       sync.updatedAt=new Date().toISOString();
       return sync;
     }
-    function driveSyncLinksComplete(item){
-      const sync=normalizeDriveSync(item), plan=itemDrivePlan(item,getItems().findIndex(i=>i.id===item.id));
+    function driveSyncLinksComplete(item,plan=itemDrivePlan(item,getItems().findIndex(i=>i.id===item.id))){
+      const sync=normalizeDriveSync(item);
       const links=Array.isArray(sync.listingPhotoLinks)?sync.listingPhotoLinks:[];
       const listingComplete=(item.photos||[]).length>0 && (item.photos||[]).every((_,i)=>!!links[i]);
       const storageComplete=!plan.storageFile||!!sync.storagePhotoLink;
@@ -1933,18 +2057,16 @@
       return {sync,done,total,label:done===total?'Drive upload complete':done?'Drive upload in progress':'Drive upload not started'};
     }
     function isBlankValue(v){return String(v??'').trim()===''}
-    function normalizeInventoryItems(opts={}){
-      const silent=!!opts.silent;
-      let raw=read(K.items,[]), changed=false, repaired=0, removed=0, duplicateFixed=0;
+    function normalizeInventoryRecords(raw){
+      let changed=false, repaired=0, removed=0, duplicateFixed=0;
       if(!Array.isArray(raw)){raw=[];changed=true;removed++}
       const seen=new Set();
       const now=new Date().toISOString();
       const normalized=[];
-      raw.forEach((item,idx)=>{
+      raw.forEach(item=>{
         if(!item || typeof item!=='object'){
           removed++; changed=true; return;
         }
-        let originalId=item.id;
         if(!item.id || item.id==='undefined' || item.id==='null'){
           item.id=id('repaired_item');
           repaired++; changed=true;
@@ -1970,11 +2092,15 @@
         }
         normalized.push(item);
       });
+      return {items:normalized,changed,repaired,removed,duplicateFixed};
+    }
+    function normalizeInventoryItems(opts={}){
+      const {items,changed,repaired,removed,duplicateFixed}=normalizeInventoryRecords(read(K.items,[]));
       if(changed){
-        if(!safeWrite(K.items,normalized))return {changed:false,repaired,removed,duplicateFixed,error:true};
+        if(!safeWrite(K.items,items))return {changed:false,repaired,removed,duplicateFixed,error:true};
         try{refreshBackupViews()}catch{}
       }
-      if(!silent){
+      if(!opts.silent){
         alert(`Inventory scan complete. Repaired ${repaired} missing IDs, fixed ${duplicateFixed} duplicate IDs, removed ${removed} unreadable records.`);
       }
       return {changed,repaired,removed,duplicateFixed,error:false};
@@ -2016,17 +2142,17 @@
     const hasPhotoRef=p=>!!(p?.dataUrl||p?.thumbnailDataUrl||p?.mediaId||p?.fullPhotoMediaId);
     const getStorageLocationPhotos=()=>read(K.storageLocationPhotos,{});
     const setStorageLocationPhotos=v=>safeWrite(K.storageLocationPhotos,v||{});
-    function locationPhotoFromItems(location,excludeItemId){
+    function locationPhotoFromItems(location,excludeItemId,items){
       const key=normalizeStorageLocation(location);
       if(!key)return null;
-      return getItems().find(i=>i.id!==excludeItemId&&normalizeStorageLocation(i.storage)===key&&hasPhotoRef(i.storagePhoto))?.storagePhoto||null;
+      return (items??getItems()).find(i=>i.id!==excludeItemId&&normalizeStorageLocation(i.storage)===key&&hasPhotoRef(i.storagePhoto))?.storagePhoto||null;
     }
-    function getSharedStoragePhoto(location,excludeItemId){
+    function getSharedStoragePhoto(location,excludeItemId,items){
       const key=normalizeStorageLocation(location);
       if(!key)return null;
       const map=getStorageLocationPhotos();
       if(hasPhotoRef(map[key]))return map[key];
-      const fromItem=locationPhotoFromItems(location,excludeItemId);
+      const fromItem=locationPhotoFromItems(location,excludeItemId,items);
       if(hasPhotoRef(fromItem))return {...fromItem,sharedLocation:location,source:(fromItem.source||'item storage photo')+' · shared location photo'};
       return null;
     }
@@ -2168,7 +2294,7 @@
       const rows=storageLocationRows();
       if(!rows.length){el.innerHTML='<div class="empty-state">No storage locations yet. Add storage text to an item to build this list.</div>';return}
       el.innerHTML=`<div class="drive-plan-summary">${rows.map(row=>{
-        const isPreset=getStoragePresets().includes(row.label),photo=row.sharedPhoto||row.items.map(getEffectiveStoragePhoto).find(hasPhotoRef),photoHtml=photoDisplayDataUrl(photo)?`<img class="workstation-thumb" src="${photoDisplayDataUrl(photo)}" alt="">`:'<span class="workstation-thumb"></span>';
+        const isPreset=getStoragePresets().includes(row.label),photo=row.sharedPhoto||row.items.map(item=>getEffectiveStoragePhoto(item)).find(hasPhotoRef),photoHtml=photoDisplayDataUrl(photo)?`<img class="workstation-thumb" src="${photoDisplayDataUrl(photo)}" alt="">`:'<span class="workstation-thumb"></span>';
         return `<div class="drive-plan-card" style="text-align:left"><div style="display:grid;grid-template-columns:58px minmax(0,1fr);gap:10px;align-items:start">${photoHtml}<div><strong>${escapeHtml(row.label)}</strong><span class="note">${escapeHtml(storageLocationSummaryText(row))}${row.key!=='__unassigned__'?`<br>Label code: ${escapeHtml(storageLocationCode(row.label))}`:''}<br>Storage photos: ${row.photoRefs}/${row.itemCount}${row.sharedPhoto?' · shared photo saved':''}${row.needsReview?`<br>${row.needsReview} item${row.needsReview===1?'':'s'} need review`:''}</span></div></div><div class="actions" style="margin-top:10px"><button class="secondary" type="button" data-focus-storage-location="${escapeAttr(row.key==='__unassigned__'?'__unassigned__':row.label)}" data-focus-storage-label="${escapeAttr(row.label)}">Focus Inventory</button>${row.itemCount?`<button class="secondary" type="button" data-audit-storage-location="${escapeAttr(row.key==='__unassigned__'?'__unassigned__':row.label)}" data-audit-storage-label="${escapeAttr(row.label)}">Audit Items</button><button class="secondary" type="button" data-move-storage-location="${escapeAttr(row.key==='__unassigned__'?'__unassigned__':row.label)}" data-move-storage-label="${escapeAttr(row.label)}">Move Items</button><button class="secondary" type="button" data-export-storage-check="${escapeAttr(row.key==='__unassigned__'?'__unassigned__':row.label)}" data-export-storage-check-label="${escapeAttr(row.label)}">Export Check Sheet</button>`:''}${isPreset||row.key==='__unassigned__'?'<span class="workstation-check done">'+(row.key==='__unassigned__'?'Needs storage text':'Preset saved')+'</span>':`<button class="success" type="button" data-save-storage-preset="${escapeAttr(row.label)}">Save Preset</button>`}</div></div>`;
       }).join('')}</div>`;
       el.querySelectorAll('[data-focus-storage-location]').forEach(btn=>btn.onclick=()=>focusInventoryStorageLocation(btn.dataset.focusStorageLocation,btn.dataset.focusStorageLabel));
@@ -2202,13 +2328,13 @@
       const html=`<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Item Posting Storage Map ${VERSION}</title><style>body{font-family:Arial,system-ui,sans-serif;margin:24px;color:#0f172a}section{border:1px solid #cbd5e1;border-radius:14px;padding:16px;margin:0 0 14px;break-inside:avoid}h1{margin-bottom:4px}h2{margin:0 0 8px}.meta,span{color:#475569}ol{padding-left:22px}li{margin:0 0 10px}@media print{body{margin:10mm}section{page-break-inside:avoid}}</style></head><body><h1>Storage Map</h1><p class="meta">Version: ${escapeHtml(VERSION)} · Exported: ${escapeHtml(exportedAt)} · Locations: ${rows.length} · Items: ${rows.reduce((n,row)=>n+row.itemCount,0)}</p>${sections}</body></html>`;
       download(`item-posting-storage-map-${VERSION}.html`,html,'text/html');
     }
-    function getEffectiveStoragePhoto(item){
+    function getEffectiveStoragePhoto(item,items){
       if(!item)return null;
       const own=item.storagePhoto;
       const ownLocation=normalizeStorageLocation(own?.storageLocation);
       const currentLocation=normalizeStorageLocation(item.storage);
       if(hasPhotoRef(own) && (!ownLocation || !currentLocation || ownLocation===currentLocation))return {...own,_photoScope:'item'};
-      const shared=getSharedStoragePhoto(item.storage,item.id);
+      const shared=getSharedStoragePhoto(item.storage,item.id,items);
       if(hasPhotoRef(shared))return {...shared,_photoScope:'shared'};
       if(hasPhotoRef(own))return {...own,_photoScope:'item-other-location'};
       return null;
@@ -2283,7 +2409,7 @@
     function photoDisplayDataUrl(photo){return photo?.watermarkedPreviewDataUrl||photo?.watermarkedDataUrl||photo?.dataUrl||photo?.thumbnailDataUrl||''}
     function itemPriceNum(item){let raw=String(item.price||item.fbPrice||'').replace(/[^0-9.]/g,'');let n=Number(raw);return Number.isFinite(n)?n:0}
     function itemSearchBlob(item){let pricing=normalizePricingResearch(item);return [item.title,item.status,item.condition,item.brand,item.model,item.itemType,item.color,item.dimensions,item.material,item.testedStatus,item.missingParts,item.keywords,item.storage,item.notes,item.category,item.accessories,item.flaws,item.fbTitle,item.fbDescription,item.fbPickup,pricing.marketplaceGuidance,pricing.notes,...pricing.comparables.flatMap(c=>[c.marketplace,c.title,c.notes])].join(' ').toLowerCase()}
-    function listingQualityChecks(item){
+    function listingQualityChecks(item,storagePhoto=getEffectiveStoragePhoto(item)){
       const photos=item?.photos||[],pricing=normalizePricingResearch(item),sync=driveSyncStatus(item);
       return [
         {key:'photos',label:'Listing photos',pass:photos.length>0},
@@ -2292,17 +2418,17 @@
         {key:'aiReview',label:'AI review completed',pass:!!(item?.aiRecognition?.recognizedAt||(item?.assistantSuggestions||[]).length)},
         {key:'pricing',label:'Pricing research',pass:(pricing.comparables||[]).some(c=>pricingNumber(c.price)>0)||!!pricing.summary},
         {key:'storage',label:'Storage location',pass:!!String(item?.storage||'').trim()},
-        {key:'storagePhoto',label:'Storage photo',pass:hasPhotoRef(getEffectiveStoragePhoto(item))},
+        {key:'storagePhoto',label:'Storage photo',pass:hasPhotoRef(storagePhoto)},
         {key:'draft',label:'Marketplace draft',pass:!!String(item?.fbTitle||'').trim()&&!!String(item?.fbPrice||item?.price||'').trim()&&!!String(item?.fbDescription||'').trim()},
         {key:'googleBackup',label:'Google backup complete',pass:sync.done===sync.total}
       ]
     }
-    function listingQualityReview(item){
-      const rules=getListingReviewRules(),checks=listingQualityChecks(item),missing=checks.filter(check=>rules[check.key]&&!check.pass).map(check=>check.label);
+    function listingQualityReview(item,storagePhoto){
+      const rules=getListingReviewRules(),checks=listingQualityChecks(item,storagePhoto),missing=checks.filter(check=>rules[check.key]&&!check.pass).map(check=>check.label);
       return {needsReview:missing.length>0,missing,checks,rules}
     }
-    function combinedItemReview(item,index){
-      const quality=listingQualityReview(item),google=googleSyncItemReadiness(item,index),missing=[...quality.missing,...google.blockers.map(blocker=>`Google: ${blocker}`)];
+    function combinedItemReview(item,index,storagePhoto=getEffectiveStoragePhoto(item)){
+      const quality=listingQualityReview(item,storagePhoto),google=googleSyncItemReadiness(item,index,storagePhoto),missing=[...quality.missing,...google.blockers.map(blocker=>`Google: ${blocker}`)];
       return {needsReview:quality.needsReview||!google.readyForFutureSync,missing,quality,google}
     }
     function itemNeedsFulfillment(item){
@@ -2392,29 +2518,46 @@
     let workstationItemId='';
     const WORKSTATION_POSTING_STEPS=[['marketplace','Marketplace opened'],['title','Title copied'],['price','Price copied'],['description','Description copied'],['pickup','Pickup notes copied']];
     const WORKSTATION_FIELD_STEPS={workstationFbTitle:'title',workstationFbPrice:'price',workstationFbDescription:'description',workstationFbPickup:'pickup'};
-    function workstationFilteredItems(){
+    function workstationFilteredItems(all){
       const q=String($('workstationSearch')?.value||'').toLowerCase().trim(),status=$('workstationStatusFilter')?.value||'needs-listing';
-      const all=getItems();
-      return all.filter(item=>{const itemStatus=item.status||'Draft',statusMatch=status==='all'||(status==='needs-listing'?['Draft','Ready to Post'].includes(itemStatus):status==='needs-review'?combinedItemReview(item,all.findIndex(i=>i.id===item.id)).needsReview:status==='needs-storage-audit'?itemNeedsStorageAudit(item):status==='needs-fulfillment'?itemNeedsFulfillment(item):status==='needs-sale-info'?itemNeedsSaleInfo(item):itemStatus===status);return statusMatch&&(!q||itemSearchBlob(item).includes(q))}).sort((a,b)=>String(b.updatedAt||b.createdAt||'').localeCompare(String(a.updatedAt||a.createdAt||'')))
+      return all.filter((item,index)=>{const itemStatus=item.status||'Draft',statusMatch=status==='all'||(status==='needs-listing'?['Draft','Ready to Post'].includes(itemStatus):status==='needs-review'?combinedItemReview(item,index,getEffectiveStoragePhoto(item,all)).needsReview:status==='needs-storage-audit'?itemNeedsStorageAudit(item):status==='needs-fulfillment'?itemNeedsFulfillment(item):status==='needs-sale-info'?itemNeedsSaleInfo(item):itemStatus===status);return statusMatch&&(!q||itemSearchBlob(item).includes(q))}).sort((a,b)=>String(b.updatedAt||b.createdAt||'').localeCompare(String(a.updatedAt||a.createdAt||'')))
     }
     function workstationBundle(item){return `Title: ${item.fbTitle||item.title||''}\nPrice: ${item.fbPrice||moneyText(item.price)||''}\n\nDescription:\n${item.fbDescription||''}\n\nPickup Notes:\n${item.fbPickup||''}${normalizePricingResearch(item).summary?`\n\nPricing Research:\n${normalizePricingResearch(item).summary}`:''}`}
     function renderWorkstation(){
       const list=$('workstationList');if(!list)return;
-      const items=workstationFilteredItems();if(workstationItemId&&!getItems().some(item=>item.id===workstationItemId))workstationItemId='';
+      const all=getItems(),items=workstationFilteredItems(all);if(workstationItemId&&!all.some(item=>item.id===workstationItemId))workstationItemId='';
       if(!workstationItemId&&items[0])workstationItemId=items[0].id;
       $('workstationCount').textContent=`${items.length} matching item${items.length===1?'':'s'}`;
       list.innerHTML=items.length?'':'<div class="empty-state">No workstation items match this search and status filter.</div>';
-      const itemIndexes=new Map(getItems().map((item,index)=>[item.id,index]));
-      items.forEach(item=>{const first=photoDisplayDataUrl(item.photos?.[0]),button=document.createElement('button'),review=combinedItemReview(item,itemIndexes.get(item.id)??-1),needsReview=review.needsReview,needsFulfillment=itemNeedsFulfillment(item),sale=normalizeSaleTracking(item);button.type='button';button.className='workstation-item'+(item.id===workstationItemId?' active':'')+(needsReview||needsFulfillment?' needs-review':'');button.dataset.workstationItem=item.id;button.innerHTML=`${first?`<img class="workstation-thumb" src="${first}" alt="">`:'<span class="workstation-thumb"></span>'}<span><strong>${escapeHtml(item.title||'Untitled')}</strong><span class="note">${escapeHtml(item.status||'Draft')} · ${escapeHtml(item.storage||'No storage location')}<br>Updated ${escapeHtml(new Date(item.updatedAt||item.createdAt||Date.now()).toLocaleString())}</span>${needsFulfillment?`<span class="sync-review-note">Needs fulfillment · ${escapeHtml(sale.fulfillmentStatus||'Not started')}</span>`:''}${needsReview?`<span class="sync-review-note">Needs review · ${escapeHtml(review.missing.join(', '))}</span>`:''}</span>`;list.appendChild(button)});
-      list.querySelectorAll('[data-workstation-item]').forEach(button=>{const item=getItems().find(i=>i.id===button.dataset.workstationItem),auditNote=item?storageAuditCardNote(item):'',auditMissing=item&&storageAuditStatus(item).status==='Missing',saleNote=item?saleInfoCardNote(item):'';if(auditMissing||saleNote)button.classList.add('needs-review');if(auditNote&&!button.dataset.auditNoteAdded){const note=document.createElement('span');note.className='sync-review-note';note.textContent=auditNote;button.lastElementChild?.appendChild(note);button.dataset.auditNoteAdded='1'}if(saleNote&&!button.dataset.saleNoteAdded){const note=document.createElement('span');note.className='sync-review-note';note.textContent=saleNote;button.lastElementChild?.appendChild(note);button.dataset.saleNoteAdded='1'}button.onclick=()=>{workstationItemId=button.dataset.workstationItem;renderWorkstation()}});
-      renderWorkstationDetail()
+      const itemIndexes=new Map(all.map((item,index)=>[item.id,index]));
+      items.forEach(item=>{
+        const first=photoDisplayDataUrl(item.photos?.[0]),button=document.createElement('button');
+        const review=combinedItemReview(item,itemIndexes.get(item.id)??-1,getEffectiveStoragePhoto(item,all));
+        const needsFulfillment=itemNeedsFulfillment(item),sale=normalizeSaleTracking(item);
+        const auditNote=storageAuditCardNote(item),saleNote=saleInfoCardNote(item);
+        const needsReview=review.needsReview||needsFulfillment||storageAuditStatus(item).status==='Missing'||!!saleNote;
+        button.type='button';
+        button.className='workstation-item'+(item.id===workstationItemId?' active':'')+(needsReview?' needs-review':'');
+        button.dataset.workstationItem=item.id;
+        button.innerHTML=`${first?`<img class="workstation-thumb" src="${first}" alt="">`:'<span class="workstation-thumb"></span>'}<span><strong>${escapeHtml(item.title||'Untitled')}</strong><span class="note">${escapeHtml(item.status||'Draft')} · ${escapeHtml(item.storage||'No storage location')}<br>Updated ${escapeHtml(new Date(item.updatedAt||item.createdAt||Date.now()).toLocaleString())}</span>${needsFulfillment?`<span class="sync-review-note">Needs fulfillment · ${escapeHtml(sale.fulfillmentStatus||'Not started')}</span>`:''}${review.needsReview?`<span class="sync-review-note">Needs review · ${escapeHtml(review.missing.join(', '))}</span>`:''}</span>`;
+        for(const text of [auditNote,saleNote].filter(Boolean)){
+          const note=document.createElement('span');
+          note.className='sync-review-note';
+          note.textContent=text;
+          button.lastElementChild?.appendChild(note);
+        }
+        button.onclick=()=>{workstationItemId=item.id;renderWorkstation()};
+        list.appendChild(button);
+      });
+      renderWorkstationDetail(all);
     }
-    function renderWorkstationDetail(){
-      const item=getItems().find(i=>i.id===workstationItemId),empty=$('workstationEmpty'),detail=$('workstationDetail');if(!empty||!detail)return;
+    function renderWorkstationDetail(all=getItems()){
+      const index=all.findIndex(i=>i.id===workstationItemId),item=all[index],empty=$('workstationEmpty'),detail=$('workstationDetail');if(!empty||!detail)return;
       if(!item){empty.style.display='block';detail.style.display='none';return}
       empty.style.display='none';detail.style.display='block';$('workstationTitle').textContent=item.title||'Untitled item';
       const photo=photoDisplayDataUrl(item.photos?.[0]),img=$('workstationPhoto');img.src=photo||'';img.style.display=photo?'block':'none';
-      const all=getItems(),readiness=googleSyncItemReadiness(item,all.findIndex(i=>i.id===item.id)),review=listingQualityReview(item),sale=normalizeSaleTracking(item),effectiveSold=saleSoldPriceValue(item,sale);$('workstationMeta').innerHTML=`<div><b>Status:</b> ${escapeHtml(item.status||'Draft')} · <b>Condition:</b> ${escapeHtml(item.condition||'')}</div><div><b>Storage:</b> ${escapeHtml(item.storage||'No storage location')}</div><div><b>Item:</b> ${escapeHtml(joinParts([item.brand,item.model,item.itemType,item.color], ' · ')||'No structured details saved')}</div><div><b>Photos:</b> ${(item.photos||[]).length} · <b>Comparables:</b> ${normalizePricingResearch(item).comparables.length}</div><div><b>Sale:</b> ${effectiveSold?`${escapeHtml(pricingMoney(effectiveSold))}${sale.platform?` on ${escapeHtml(sale.platform)}`:''} · Net ${escapeHtml(signedMoney(saleNetProfitForItem(item,sale)))}`:`Original cost ${escapeHtml(pricingMoney(sale.itemCost)||'$0')} · Not sold yet`}</div><div><b>Fulfillment:</b> ${escapeHtml(sale.fulfillmentStatus||'Not started')}${sale.shippedDate?` · ${escapeHtml(sale.shippedDate)}`:''}${sale.trackingNumber?` · ${escapeHtml(sale.trackingNumber)}`:''}</div><div><b>Listing review:</b> ${review.missing.length?escapeHtml(review.missing.join(', ')):'Enabled requirements complete'}</div><div><b>Google Sync:</b> ${escapeHtml(readiness.status)}${readiness.blockers.length?` · ${escapeHtml(readiness.blockers.join(', '))}`:''}</div>`;
+      const storagePhoto=getEffectiveStoragePhoto(item,all);
+      const readiness=googleSyncItemReadiness(item,index,storagePhoto),review=listingQualityReview(item,storagePhoto),sale=normalizeSaleTracking(item),effectiveSold=saleSoldPriceValue(item,sale);$('workstationMeta').innerHTML=`<div><b>Status:</b> ${escapeHtml(item.status||'Draft')} · <b>Condition:</b> ${escapeHtml(item.condition||'')}</div><div><b>Storage:</b> ${escapeHtml(item.storage||'No storage location')}</div><div><b>Item:</b> ${escapeHtml(joinParts([item.brand,item.model,item.itemType,item.color], ' · ')||'No structured details saved')}</div><div><b>Photos:</b> ${(item.photos||[]).length} · <b>Comparables:</b> ${normalizePricingResearch(item).comparables.length}</div><div><b>Sale:</b> ${effectiveSold?`${escapeHtml(pricingMoney(effectiveSold))}${sale.platform?` on ${escapeHtml(sale.platform)}`:''} · Net ${escapeHtml(signedMoney(saleNetProfitForItem(item,sale)))}`:`Original cost ${escapeHtml(pricingMoney(sale.itemCost)||'$0')} · Not sold yet`}</div><div><b>Fulfillment:</b> ${escapeHtml(sale.fulfillmentStatus||'Not started')}${sale.shippedDate?` · ${escapeHtml(sale.shippedDate)}`:''}${sale.trackingNumber?` · ${escapeHtml(sale.trackingNumber)}`:''}</div><div><b>Listing review:</b> ${review.missing.length?escapeHtml(review.missing.join(', ')):'Enabled requirements complete'}</div><div><b>Google Sync:</b> ${escapeHtml(readiness.status)}${readiness.blockers.length?` · ${escapeHtml(readiness.blockers.join(', '))}`:''}</div>`;
       {const audit=storageAuditStatus(item),auditText=audit.status?`${audit.status}${audit.checkedAt?` · ${new Date(audit.checkedAt).toLocaleString()}`:''}`:'Not checked',row=document.createElement('div');row.innerHTML=`<b>Storage audit:</b> ${escapeHtml(auditText)}`;$('workstationMeta')?.insertBefore(row,$('workstationMeta')?.children?.[2]||null)}
       $('workstationItemStatus').value=item.status||'Draft';$('workstationFbTitle').value=item.fbTitle||item.title||'';$('workstationFbPrice').value=item.fbPrice||moneyText(item.price);$('workstationFbDescription').value=item.fbDescription||'';$('workstationFbPickup').value=item.fbPickup||'';$('workstationPricingSummary').value=normalizePricingResearch(item).summary||''
       renderWorkstationAuditStatus(item);
@@ -2436,17 +2579,40 @@
       const progress=item?.workstationPostingProgress||{};
       el.innerHTML=WORKSTATION_POSTING_STEPS.map(([key,label])=>`<span class="workstation-check${progress[key]?' done':''}">${progress[key]?'&#10003;':'&#9675;'} ${escapeHtml(label)}</span>`).join('')
     }
-    function markWorkstationPostingStep(step){
-      const item=getItems().find(i=>i.id===workstationItemId);if(!item||!step)return;
-      item.workstationPostingProgress={...(item.workstationPostingProgress||{}),[step]:new Date().toISOString()};
-      item.updatedAt=new Date().toISOString();if(saveItemObject(item))renderWorkstationPostingChecklist(item)
+    function markWorkstationPostingSteps(itemId,steps){
+      const item=getItems().find(i=>i.id===itemId);if(!item)return;
+      const updatedAt=new Date().toISOString();
+      const progress={...item.workstationPostingProgress};
+      for(const step of steps)progress[step]=updatedAt;
+      item.workstationPostingProgress=progress;
+      item.updatedAt=updatedAt;
+      if(saveItemObject(item)&&workstationItemId===itemId)renderWorkstationPostingChecklist(item);
     }
     function resetWorkstationPostingChecklist(){
       const item=getItems().find(i=>i.id===workstationItemId);if(!item)return;
       item.workstationPostingProgress={};item.updatedAt=new Date().toISOString();if(saveItemObject(item)){renderWorkstation();alert('Posting checklist reset.')}
     }
-    async function copyWorkstationField(idv){const el=$(idv),text=el?.value||'';if(!text){alert('There is no text to copy yet.');return}try{await navigator.clipboard.writeText(text);markWorkstationPostingStep(WORKSTATION_FIELD_STEPS[idv]);alert('Copied to clipboard.')}catch{el.select();alert('Text selected. Use your browser Copy command.')}}
-    async function copyWorkstationBundle(){const item=getItems().find(i=>i.id===workstationItemId);if(!item)return;try{await navigator.clipboard.writeText(workstationBundle(item));['title','price','description','pickup'].forEach(markWorkstationPostingStep);alert('Full listing bundle copied.')}catch{alert('Could not copy automatically. Use the individual workstation copy buttons.')}}
+    async function copyWorkstationField(idv){
+      const itemId=workstationItemId,el=$(idv),text=el?.value||'';
+      if(!text){alert('There is no text to copy yet.');return}
+      try{await navigator.clipboard.writeText(text)}catch{
+        if(workstationItemId===itemId){el.select();alert('Text selected. Use your browser Copy command.')}
+        else alert('Could not copy automatically. Reopen the item and try again.');
+        return;
+      }
+      const step=WORKSTATION_FIELD_STEPS[idv];
+      if(step)markWorkstationPostingSteps(itemId,[step]);
+      alert('Copied to clipboard.');
+    }
+    async function copyWorkstationBundle(){
+      const item=getItems().find(i=>i.id===workstationItemId);if(!item)return;
+      try{await navigator.clipboard.writeText(workstationBundle(item))}catch{
+        alert('Could not copy automatically. Use the individual workstation copy buttons.');
+        return;
+      }
+      markWorkstationPostingSteps(item.id,['title','price','description','pickup']);
+      alert('Full listing bundle copied.');
+    }
     function openWorkstationItemEditor(){if(!workstationItemId)return;loadItem(workstationItemId);showScreen('inventory')}
     function updateWorkstationItemStatus(){if(!workstationItemId)return;quickUpdateStatus(workstationItemId,$('workstationItemStatus').value);renderWorkstationDetail()}
     function quickUpdateWorkstationStorageAudit(status){
@@ -3095,7 +3261,7 @@
       try{
         let shot=await captureCameraPhoto('Storage location photo');
         let photo={...shot,label:'Storage location photo',source:'active camera preview'};
-        if(saveStoragePhotoToSelected(photo))alert('Storage location photo captured from active camera.');
+        if(saveStoragePhotoToSelected(photo))alert(shot.highQualityOriginalAvailable?'Storage location photo captured from active camera.':'Storage location preview saved. Download the original from the recovery panel in Capture.');
       }catch(e){alert('Could not capture storage photo: '+(e.message||e))}
     }
     function clearStoragePhoto(){
@@ -3222,6 +3388,7 @@
       if($('connectGoogleDriveRootBtn'))$('connectGoogleDriveRootBtn').disabled=!googleAccessTokenInfo;
     }
     const GOOGLE_WORKSPACE_FILE='item-posting-shared-workspace.json';
+    const GOOGLE_WORKSPACE_SCHEMA='google-workspace-v1';
     const GOOGLE_WORKSPACE_AUTO_PULL_MS=60000;
     let googleWorkspaceAutoBusy=false, googleWorkspacePushTimer=null, googleWorkspacePullTimer=null, googleWorkspaceDirtyReason='';
     function getGoogleWorkspaceState(){return read(K.googleWorkspaceState,{})||{}}
@@ -3229,7 +3396,7 @@
     function renderGoogleWorkspaceStatus(message=''){
       const el=$('googleWorkspaceStatus');if(!el)return;
       const state=getGoogleWorkspaceState();
-      el.innerHTML=message||`<p>Shared file: <b>${GOOGLE_WORKSPACE_FILE}</b><br>${state.lastSyncedAt?`Last workspace sync: <b>${escapeHtml(new Date(state.lastSyncedAt).toLocaleString())}</b>`:'No shared workspace sync has run in this browser yet.'}${googleAccessTokenInfo?.accessToken?'<br>Automatic workspace checks: <b>active while this tab is visible</b>.':'<br>Automatic workspace checks resume after Google sign-in.'}${state.fileId?`<br>Drive file ID: <code>${escapeHtml(state.fileId)}</code>`:''}${state.locatedOutsideConfiguredRoot?'<br><b>Review Drive root settings:</b> the shared file was found outside this browser&apos;s selected root folder.':''}</p>`;
+      el.innerHTML=message||`<p>Shared file: <b>${GOOGLE_WORKSPACE_FILE}</b><br>${state.lastSyncedAt?`Last workspace sync: <b>${escapeHtml(new Date(state.lastSyncedAt).toLocaleString())}</b>`:'No shared workspace sync has run in this browser yet.'}${googleAccessTokenInfo?.accessToken?'<br>Automatic workspace checks: <b>active while this tab is visible</b>.':'<br>Automatic workspace checks resume after Google sign-in.'}${state.fileId?`<br>Drive file ID: <code>${escapeHtml(state.fileId)}</code>`:''}${state.locatedOutsideConfiguredRoot?'<br>A previous sync found a workspace in another Drive folder. Check the selected folder on both devices.':''}</p>`;
       ['googleWorkspaceSyncBtn','googleWorkspacePullBtn','googleWorkspacePushBtn'].forEach(idv=>{if($(idv))$(idv).disabled=!googleAccessTokenInfo})
     }
     function renderGoogleDriveItemFoldersStatus(message=''){
@@ -3334,22 +3501,10 @@
     async function connectGoogleDriveRoot(){
       if(!googleAccessTokenInfo?.accessToken){alert('Request test access first.');return}
       const name=String(getGoogleSyncSettings().driveRootFolder||'Item Posting Assistant').trim()||'Item Posting Assistant';
-      const headers={Authorization:`Bearer ${googleAccessTokenInfo.accessToken}`};
       renderGoogleDriveRootStatus(`<p>Looking for Drive root folder <b>${escapeHtml(name)}</b>...</p>`);
       try{
-        const q=`name = '${name.replace(/'/g,"\\'")}' and mimeType = 'application/vnd.google-apps.folder' and trashed = false`;
-        const listUrl='https://www.googleapis.com/drive/v3/files?fields=files(id,name,webViewLink)&spaces=drive&q='+encodeURIComponent(q);
-        const listRes=await fetch(listUrl,{headers});
-        const listData=await listRes.json();
-        if(!listRes.ok)throw new Error(listData.error?.message||listRes.statusText);
-        let folder=listData.files&&listData.files[0], action='found';
-        if(!folder){
-          const createRes=await fetch('https://www.googleapis.com/drive/v3/files?fields=id,name,webViewLink',{method:'POST',headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify({name,mimeType:'application/vnd.google-apps.folder'})});
-          folder=await createRes.json();
-          if(!createRes.ok)throw new Error(folder.error?.message||createRes.statusText);
-          action='created';
-        }
-        renderGoogleDriveRootStatus(`<p>Drive root <b>${escapeHtml(action)}</b>: <b>${escapeHtml(folder.name)}</b><br>Folder ID: <code>${escapeHtml(folder.id)}</code>${folder.webViewLink?`<br><a href="${escapeHtml(folder.webViewLink)}" target="_blank" rel="noopener">Open folder in Drive</a>`:''}</p>`);
+        const folder=await findOrCreateDriveFolder(name);
+        renderGoogleDriveRootStatus(`<p>Drive root <b>${escapeHtml(folder.action)}</b>: <b>${escapeHtml(folder.name)}</b><br>Folder ID: <code>${escapeHtml(folder.id)}</code>${folder.webViewLink?`<br><a href="${escapeHtml(folder.webViewLink)}" target="_blank" rel="noopener">Open folder in Drive</a>`:''}</p>`);
       }catch(e){
         renderGoogleDriveRootStatus(`<p><b>Drive root connection failed:</b> ${escapeHtml(e?.message||e)}</p>`);
       }
@@ -3359,9 +3514,10 @@
       const safe=String(name||'Untitled folder').trim()||'Untitled folder';
       const parentClause=parentId?` and '${parentId}' in parents`:'';
       const q=`name = '${safe.replace(/'/g,"\\'")}' and mimeType = 'application/vnd.google-apps.folder' and trashed = false${parentClause}`;
-      const listRes=await fetch('https://www.googleapis.com/drive/v3/files?fields=files(id,name,webViewLink)&spaces=drive&q='+encodeURIComponent(q),{headers});
+      const listRes=await fetch('https://www.googleapis.com/drive/v3/files?fields=nextPageToken,files(id,name,webViewLink)&pageSize=2&spaces=drive&q='+encodeURIComponent(q),{headers});
       const listData=await listRes.json();
       if(!listRes.ok)throw new Error(listData.error?.message||listRes.statusText);
+      if(listData.nextPageToken||listData.files?.length>1)throw new Error(`More than one Drive folder is named ${safe}. Use unique folder names in the selected workspace.`);
       if(listData.files&&listData.files[0])return {...listData.files[0],action:'found'};
       const body={name:safe,mimeType:'application/vnd.google-apps.folder'};
       if(parentId)body.parents=[parentId];
@@ -3374,7 +3530,7 @@
     function sharedWorkspacePhotoRecord(photo){if(!photo||typeof photo!=='object')return null;const dataUrl=sharedWorkspacePhotoPreview(photo);return {label:photo.label||'',takenAt:photo.takenAt||'',watermark:photo.watermark||null,dataUrl,remoteWorkspacePreview:!!dataUrl}}
     function workspacePhotosHavePreview(photos){return (photos||[]).some(photo=>!!photoDisplayDataUrl(photo))}
     function sharedWorkspaceItemRecord(item){return {...item,photos:(item.photos||[]).map(sharedWorkspacePhotoRecord).filter(Boolean),storagePhoto:sharedWorkspacePhotoRecord(getEffectiveStoragePhoto(item))}}
-    function buildGoogleWorkspacePayload(){return {schemaVersion:'google-workspace-v1',appVersion:VERSION,updatedAt:new Date().toISOString(),items:getItems().map(sharedWorkspaceItemRecord),storagePresets:getStoragePresets(),googleSyncSettings:getGoogleSyncSettings()}}
+    function buildGoogleWorkspacePayload(){return {schemaVersion:GOOGLE_WORKSPACE_SCHEMA,appVersion:VERSION,updatedAt:new Date().toISOString(),items:getItems().map(sharedWorkspaceItemRecord),storagePresets:getStoragePresets(),googleSyncSettings:getGoogleSyncSettings()}}
     function workspaceTimestamp(value){let n=Date.parse(value||'');return Number.isFinite(n)?n:0}
     function mergeWorkspaceItems(localItems,remoteItems){
       const merged=new Map((localItems||[]).filter(i=>i?.id).map(item=>[item.id,item]));
@@ -3382,15 +3538,22 @@
       return [...merged.values()]
     }
     async function findGoogleWorkspaceFile(rootId){
-      const headers={Authorization:`Bearer ${googleAccessTokenInfo.accessToken}`},fields='files(id,name,modifiedTime,webViewLink,parents)',request=async q=>{const res=await fetch(`https://www.googleapis.com/drive/v3/files?fields=${encodeURIComponent(fields)}&spaces=drive&orderBy=modifiedTime%20desc&q=${encodeURIComponent(q)}`,{headers}),data=await res.json();if(!res.ok)throw new Error(data.error?.message||res.statusText);return data.files||[]};
-      const scoped=await request(`name = '${GOOGLE_WORKSPACE_FILE}' and '${rootId}' in parents and trashed = false`);
-      if(scoped[0])return {...scoped[0],locatedOutsideRoot:false};
-      const fallback=await request(`name = '${GOOGLE_WORKSPACE_FILE}' and trashed = false`);
-      return fallback[0]?{...fallback[0],locatedOutsideRoot:true}:null
+      const headers={Authorization:`Bearer ${googleAccessTokenInfo.accessToken}`};
+      const q=`name = '${GOOGLE_WORKSPACE_FILE}' and '${rootId}' in parents and trashed = false`;
+      const fields='files(id,name,modifiedTime,webViewLink,parents)';
+      const res=await fetch(`https://www.googleapis.com/drive/v3/files?fields=${encodeURIComponent(fields)}&spaces=drive&orderBy=modifiedTime%20desc&q=${encodeURIComponent(q)}`,{headers});
+      const data=await res.json();
+      if(!res.ok)throw new Error(data.error?.message||res.statusText);
+      return data.files?.[0]||null;
     }
     async function downloadGoogleWorkspace(fileId){
       const res=await fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}?alt=media`,{headers:{Authorization:`Bearer ${googleAccessTokenInfo.accessToken}`}});
-      if(!res.ok)throw new Error((await res.text())||res.statusText);return res.json()
+      if(!res.ok)throw new Error((await res.text())||res.statusText);
+      const workspace=await res.json();
+      if(workspace?.schemaVersion!==GOOGLE_WORKSPACE_SCHEMA||!Array.isArray(workspace.items)){
+        throw new Error('The Drive workspace file has an unsupported format. Check the file before syncing.');
+      }
+      return workspace;
     }
     async function uploadGoogleWorkspace(rootId,fileId,payload){
       const boundary='ipa_workspace_'+Date.now().toString(36),metadata=fileId?{}:{name:GOOGLE_WORKSPACE_FILE,parents:[rootId]},body=new Blob([`--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(metadata)}\r\n`,`--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(payload)}\r\n`,`--${boundary}--`],{type:`multipart/related; boundary=${boundary}`});
@@ -3398,26 +3561,47 @@
       const res=await fetch(endpoint,{method:fileId?'PATCH':'POST',headers:{Authorization:`Bearer ${googleAccessTokenInfo.accessToken}`,'Content-Type':`multipart/related; boundary=${boundary}`},body}),data=await res.json();
       if(!res.ok)throw new Error(data.error?.message||res.statusText);return data
     }
+    function mergeLocalGoogleWorkspace(remote){
+      const localItems=getItems();
+      const items=mergeWorkspaceItems(localItems,remote.items);
+      const merged=JSON.stringify(localItems)!==JSON.stringify(items);
+      if(merged&&!setItems(items))throw new Error('Merged workspace could not be saved locally.');
+      const localPresets=getStoragePresets();
+      const newPresets=(Array.isArray(remote.storagePresets)?remote.storagePresets:[])
+        .filter(value=>typeof value==='string'&&value.trim()&&!localPresets.includes(value.trim()));
+      if(newPresets.length&&!setStoragePresets([...localPresets,...newPresets])){
+        throw new Error('Shared storage locations could not be saved locally.');
+      }
+      if(merged){renderInventory();renderWorkstation();refreshBackupViews()}
+      return merged;
+    }
     async function pullGoogleWorkspace({silent=false}={}){
       if(!googleAccessTokenInfo?.accessToken){alert('Sign in to Google first.');return null}
       renderGoogleWorkspaceStatus('<p>Pulling shared workspace from Drive...</p>');
       const root=await findOrCreateDriveFolder(getGoogleSyncSettings().driveRootFolder||'Item Posting Assistant'),file=await findGoogleWorkspaceFile(root.id);
-      if(!file){renderGoogleWorkspaceStatus('<p>No shared workspace file exists yet. Push Local Workspace to create it.</p>');return {root,file:null,merged:0}}
-      const remote=await downloadGoogleWorkspace(file.id),localItems=getItems(),items=mergeWorkspaceItems(localItems,remote.items),before=JSON.stringify(localItems);
-      const merged=before!==JSON.stringify(items);
-      if(merged&&!setItems(items))throw new Error('Merged workspace could not be saved locally.');
-      if(Array.isArray(remote.storagePresets))setStoragePresets([...getStoragePresets(),...remote.storagePresets]);
-      setGoogleWorkspaceState({fileId:file.id,modifiedTime:file.modifiedTime||'',locatedOutsideConfiguredRoot:!!file.locatedOutsideRoot,lastPulledAt:new Date().toISOString(),lastSyncedAt:new Date().toISOString()});renderInventory();renderWorkstation();refreshBackupViews();renderGoogleWorkspaceStatus(file.locatedOutsideRoot?'<p><b>Shared workspace merged.</b> The file was found by account-wide fallback search because the configured Drive root did not match its parent folder. Check the Drive root setting on both devices.</p>':'');
+      if(!file){renderGoogleWorkspaceStatus('<p>No shared workspace file exists in the selected Drive folder. Confirm this folder on both devices before creating a workspace.</p>');return {root,file:null,merged:0}}
+      const merged=mergeLocalGoogleWorkspace(await downloadGoogleWorkspace(file.id));
+      const now=new Date().toISOString();
+      setGoogleWorkspaceState({fileId:file.id,modifiedTime:file.modifiedTime||'',locatedOutsideConfiguredRoot:false,lastPulledAt:now,lastSyncedAt:now});
+      renderGoogleWorkspaceStatus();
       if(!silent)alert(merged?'Shared workspace merged into this browser.':'Shared workspace checked. Local records were already current.');return {root,file,merged:merged?1:0}
     }
     async function pushGoogleWorkspace({silent=false}={}){
       if(!googleAccessTokenInfo?.accessToken){alert('Sign in to Google first.');return null}
-      renderGoogleWorkspaceStatus('<p>Pushing local workspace to Drive...</p>');
-      const root=await findOrCreateDriveFolder(getGoogleSyncSettings().driveRootFolder||'Item Posting Assistant'),existing=await findGoogleWorkspaceFile(root.id),file=await uploadGoogleWorkspace(root.id,existing?.id||'',buildGoogleWorkspacePayload());
-      setGoogleWorkspaceState({fileId:file.id,modifiedTime:file.modifiedTime||'',locatedOutsideConfiguredRoot:!!existing?.locatedOutsideRoot,lastPushedAt:new Date().toISOString(),lastSyncedAt:new Date().toISOString()});renderGoogleWorkspaceStatus();if(!silent)alert(`Shared workspace ${existing?'updated':'created'} in Google Drive.`);return {root,file}
+      renderGoogleWorkspaceStatus('<p>Merging and pushing the workspace to Drive...</p>');
+      const root=await findOrCreateDriveFolder(getGoogleSyncSettings().driveRootFolder||'Item Posting Assistant');
+      const existing=await findGoogleWorkspaceFile(root.id);
+      if(existing)mergeLocalGoogleWorkspace(await downloadGoogleWorkspace(existing.id));
+      const file=await uploadGoogleWorkspace(root.id,existing?.id||'',buildGoogleWorkspacePayload());
+      const now=new Date().toISOString();
+      const pulled=existing?{lastPulledAt:now}:{};
+      setGoogleWorkspaceState({...pulled,fileId:file.id,modifiedTime:file.modifiedTime||'',locatedOutsideConfiguredRoot:false,lastPushedAt:now,lastSyncedAt:now});
+      renderGoogleWorkspaceStatus();
+      if(!silent)alert(`Shared workspace ${existing?'updated':'created'} in Google Drive.`);
+      return {root,file};
     }
     async function syncGoogleWorkspace(){
-      try{await pullGoogleWorkspace({silent:true});await pushGoogleWorkspace({silent:true});alert('Shared Google workspace synced both ways.')}catch(e){renderGoogleWorkspaceStatus(`<p><b>Workspace sync failed:</b> ${escapeHtml(e?.message||e)}</p>`)}
+      try{if(await pushGoogleWorkspace({silent:true}))alert('Shared Google workspace synced both ways.')}catch(e){renderGoogleWorkspaceStatus(`<p><b>Workspace sync failed:</b> ${escapeHtml(e?.message||e)}</p>`)}
     }
     async function runPullGoogleWorkspace(){try{await pullGoogleWorkspace()}catch(e){renderGoogleWorkspaceStatus(`<p><b>Workspace pull failed:</b> ${escapeHtml(e?.message||e)}</p>`)}}
     async function runPushGoogleWorkspace(){try{await pushGoogleWorkspace()}catch(e){renderGoogleWorkspaceStatus(`<p><b>Workspace push failed:</b> ${escapeHtml(e?.message||e)}</p>`)}}
@@ -3450,42 +3634,54 @@
     async function autoPushGoogleWorkspace(reason='local inventory update'){
       if(!googleWorkspaceAutoReady()||googleWorkspaceAutoBusy)return;
       googleWorkspaceAutoBusy=true;
-      try{await pullGoogleWorkspace({silent:true});await pushGoogleWorkspace({silent:true});googleWorkspaceDirtyReason='';setGoogleWorkspaceState({lastAutoPushAt:new Date().toISOString(),lastAutoPushReason:reason});renderGoogleWorkspaceStatus()}
+      try{await pushGoogleWorkspace({silent:true});googleWorkspaceDirtyReason='';setGoogleWorkspaceState({lastAutoPushAt:new Date().toISOString(),lastAutoPushReason:reason});renderGoogleWorkspaceStatus()}
       catch(e){renderGoogleWorkspaceStatus(`<p><b>Automatic workspace push paused:</b> ${escapeHtml(e?.message||e)}<br>Use Sync Workspace Both Ways to retry.</p>`)}
       finally{googleWorkspaceAutoBusy=false}
     }
     document.addEventListener('visibilitychange',()=>{if(!document.hidden)autoPullGoogleWorkspace('tab became visible')});
     window.addEventListener('focus',()=>autoPullGoogleWorkspace('window focus'));
+    function saveDriveSyncUpdates(updates,failures){
+      if(!updates.size)return;
+      const items=getItems();
+      let changed=false;
+      for(const item of items){
+        const update=updates.get(item.id);
+        if(!update)continue;
+        if(JSON.stringify(item)!==update.previous){
+          failures.push({title:item.title||'Untitled item',step:'local-save',message:'This item changed during sync. The current local edits were kept. Retry the item to refresh its Drive status.'});
+          continue;
+        }
+        item.driveSync=update.sync;
+        item.updatedAt=update.sync.updatedAt;
+        changed=true;
+      }
+      if(changed&&!setItems(items))throw new Error('Drive sync results could not be saved locally. Retry after checking browser storage.');
+    }
     async function processGoogleDriveItemFolders(limit=3){
       const root=await findOrCreateDriveFolder(getGoogleSyncSettings().driveRootFolder||'Item Posting Assistant');
       const items=getItems(), ready=items.map((item,index)=>({item,index,readiness:googleSyncItemReadiness(item,index),plan:itemDrivePlan(item,index),sync:normalizeDriveSync(item)})).filter(x=>x.readiness.readyForFutureSync&&!x.sync.driveFolderLink).slice(0,limit);
       const results=[], failures=[];
-      const allItems=getItems();
+      const updates=new Map();
       for(const row of ready){
-        const target=allItems.find(i=>i.id===row.item.id);
+        const target=row.item;
+        const previous=JSON.stringify(target);
+        const sync=normalizeDriveSync(target);
         try{
           const folder=await findOrCreateDriveFolder(row.plan.folder,root.id);
           results.push({title:row.item.title||'Untitled item',folder});
-          if(target){
-            const sync=clearDriveSyncErrors(normalizeDriveSync(target));
-            sync.folderCreated=true;
-            sync.driveFolderId=folder.id||sync.driveFolderId||'';
-            sync.driveFolderLink=folder.webViewLink||sync.driveFolderLink||'';
-            sync.driveFolderName=folder.name||sync.driveFolderName||row.plan.folder;
-            sync.updatedAt=new Date().toISOString();
-            target.driveSync=sync;
-            target.updatedAt=sync.updatedAt;
-          }
+          clearDriveSyncErrors(sync);
+          sync.folderCreated=true;
+          sync.driveFolderId=folder.id||sync.driveFolderId||'';
+          sync.driveFolderLink=folder.webViewLink||sync.driveFolderLink||'';
+          sync.driveFolderName=folder.name||sync.driveFolderName||row.plan.folder;
+          sync.updatedAt=new Date().toISOString();
         }catch(e){
           failures.push({title:row.item.title||'Untitled item',step:'folder',message:syncErrorMessage(e)});
-          if(target){
-            const sync=recordDriveSyncError(normalizeDriveSync(target),'folder',e);
-            target.driveSync=sync;
-            target.updatedAt=sync.updatedAt;
-          }
+          recordDriveSyncError(sync,'folder',e);
         }
+        updates.set(target.id,{previous,sync});
       }
-      if(results.length||failures.length)setItems(allItems);
+      saveDriveSyncUpdates(updates,failures);
       const remaining=getItems().map((item,index)=>({item,index,readiness:googleSyncItemReadiness(item,index),sync:normalizeDriveSync(item)})).filter(x=>x.readiness.readyForFutureSync&&!x.sync.driveFolderLink).length;
       return {root,results,failures,remaining};
     }
@@ -3504,46 +3700,76 @@
     }
     async function findOrUploadDriveFile(fileName,parentId,blob){
       const headers={Authorization:`Bearer ${googleAccessTokenInfo.accessToken}`};
-      const safe=String(fileName||'photo.jpg').trim()||'photo.jpg';
-      const q=`name = '${safe.replace(/'/g,"\\'")}' and '${parentId}' in parents and trashed = false`;
-      const listRes=await fetch('https://www.googleapis.com/drive/v3/files?fields=files(id,name,webViewLink)&spaces=drive&q='+encodeURIComponent(q),{headers});
-      const listData=await listRes.json();
-      if(!listRes.ok)throw new Error(listData.error?.message||listRes.statusText);
-      if(listData.files&&listData.files[0])return {...listData.files[0],action:'found'};
+      let name=String(fileName||'photo.jpg').trim()||'photo.jpg';
+      const hash=await crypto.subtle.digest('SHA-256',await blob.arrayBuffer());
+      const checksum=Array.from(new Uint8Array(hash),byte=>byte.toString(16).padStart(2,'0')).join('');
+      const listPhotos=async name=>{
+        const literal=name.replace(/\\/g,'\\\\').replace(/'/g,"\\'");
+        const q=`name = '${literal}' and '${parentId}' in parents and trashed = false`;
+        const res=await fetch('https://www.googleapis.com/drive/v3/files?fields=files(id,name,webViewLink,sha256Checksum)&spaces=drive&q='+encodeURIComponent(q),{headers});
+        const data=await res.json();
+        if(!res.ok)throw new Error(data.error?.message||res.statusText);
+        return data.files||[];
+      };
+      const exactMatch=files=>files.find(file=>file.sha256Checksum===checksum);
+      const candidates=await listPhotos(name);
+      const match=exactMatch(candidates);
+      if(match)return {...match,action:'found'};
+      if(candidates.length){
+        const ext=name.match(/\.[^.]+$/)?.[0]||'';
+        const base=ext?name.slice(0,-ext.length):name;
+        name=`${base}-${checksum.slice(0,12)}${ext}`;
+        const versions=await listPhotos(name),existing=exactMatch(versions);
+        if(existing)return {...existing,action:'found'};
+        if(versions.length)throw new Error('An existing Drive photo with this version name has different or unverified contents. Review it before continuing.');
+      }
       const boundary='ipa_upload_'+Date.now().toString(36);
-      const metadata={name:safe,parents:[parentId]};
+      const metadata={name,parents:[parentId]};
       const body=new Blob([
         `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(metadata)}\r\n`,
         `--${boundary}\r\nContent-Type: ${blob.type||'image/jpeg'}\r\n\r\n`,
         blob,
         `\r\n--${boundary}--`
       ],{type:`multipart/related; boundary=${boundary}`});
-      const uploadRes=await fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name,webViewLink',{method:'POST',headers:{...headers,'Content-Type':`multipart/related; boundary=${boundary}`},body});
+      const uploadRes=await fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name,webViewLink,sha256Checksum',{method:'POST',headers:{...headers,'Content-Type':`multipart/related; boundary=${boundary}`},body});
       const uploaded=await uploadRes.json();
       if(!uploadRes.ok)throw new Error(uploaded.error?.message||uploadRes.statusText);
+      if(uploaded.sha256Checksum&&uploaded.sha256Checksum!==checksum)throw new Error('Drive reported a different checksum for the uploaded photo. Review the Drive copy before continuing.');
       return {...uploaded,action:'uploaded'};
     }
     async function photoBlobForDriveUpload(photo){
       const mediaId=photo?.fullPhotoMediaId||photo?.mediaId;
-      if(mediaId){try{const rec=await mediaGet(mediaId);if(rec?.blob)return rec.blob}catch(e){console.warn('Could not read media blob for Drive upload',e)}}
-      const dataUrl=await originalPhotoDataUrlFromMedia(photo);
-      if(!dataUrl)throw new Error('Photo data was not available from media library or local data.');
+      if(mediaId&&!photo.remoteWorkspacePreview){try{const rec=await mediaGet(mediaId);if(rec?.blob)return rec.blob}catch(e){console.warn('Could not read media blob for Drive upload',e)}}
+      const dataUrl=embeddedOriginalPhotoDataUrl(photo);
+      if(!dataUrl)throw new Error('The original photo is unavailable. Recover it from the capture device or a backup before uploading.');
       return dataUrlToBlob(dataUrl);
     }
+    async function verifyGoogleItemFolder(folderId,rootId){
+      const headers={Authorization:`Bearer ${googleAccessTokenInfo.accessToken}`};
+      const response=await fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(folderId)}?fields=id,parents,mimeType,trashed`,{headers});
+      const folder=await response.json();
+      if(!response.ok)throw new Error(folder.error?.message||response.statusText);
+      if(folder.trashed||folder.mimeType!=='application/vnd.google-apps.folder'||!folder.parents?.includes(rootId)){
+        throw new Error('This item’s saved Drive folder is outside the selected root. Check the Drive root setting before retrying.');
+      }
+    }
     async function uploadGoogleDrivePhotosBatch(limit=1){
-      const allItems=getItems();
-      const rows=allItems.map((item,index)=>({item,index,readiness:googleSyncItemReadiness(item,index),plan:itemDrivePlan(item,index),sync:normalizeDriveSync(item)})).filter(x=>x.readiness.readyForFutureSync&&x.sync.driveFolderId&&drivePhotoUploadNeeded(x.sync)).slice(0,limit);
+      const rows=getItems().map((item,index)=>({item,readiness:googleSyncItemReadiness(item,index),plan:itemDrivePlan(item,index),sync:normalizeDriveSync(item)})).filter(x=>x.readiness.readyForFutureSync&&x.sync.driveFolderId&&drivePhotoUploadNeeded(x.sync)).slice(0,limit);
       const itemResults=[], failures=[];
+      const updates=new Map();
+      const root=rows.length?await findOrCreateDriveFolder(getGoogleSyncSettings().driveRootFolder||'Item Posting Assistant'):null;
       let filesHandled=0, filesUploaded=0, filesFound=0;
       for(const row of rows){
-        const target=allItems.find(i=>i.id===row.item.id);
-        const sync=normalizeDriveSync(target);
+        const {item:target,sync:previousSync}=row;
+        const previous=JSON.stringify(target);
         const uploaded=[];
-        if(sync.mediaUploadQuality!==DRIVE_MEDIA_QUALITY_VERSION){
-          sync.listingPhotoLinks=[];sync.storagePhotoLink='';sync.listingPhotosUploaded=false;sync.storagePhotoUploaded=false;
-        }
-        sync.listingPhotoLinks=Array.isArray(sync.listingPhotoLinks)?sync.listingPhotoLinks:[];
+        let sync={...previousSync};
         try{
+          await verifyGoogleItemFolder(sync.driveFolderId,root.id);
+          if(sync.mediaUploadQuality!==DRIVE_MEDIA_QUALITY_VERSION){
+            sync.listingPhotoLinks=[];sync.storagePhotoLink='';sync.listingPhotosUploaded=false;sync.storagePhotoUploaded=false;
+          }
+          sync.listingPhotoLinks=Array.isArray(sync.listingPhotoLinks)?[...sync.listingPhotoLinks]:[];
           for(let i=0;i<(target.photos||[]).length;i++){
             if(sync.listingPhotoLinks[i])continue;
             const blob=await photoBlobForDriveUpload(target.photos[i]);
@@ -3572,13 +3798,13 @@
           sync.completedAt=DRIVE_SYNC_STEPS.every(([key])=>!!sync[key])?sync.updatedAt:'';
           itemResults.push({title:target.title||'Untitled item',files:uploaded});
         }catch(e){
+          sync=previousSync;
           recordDriveSyncError(sync,'photo-upload',e);
           failures.push({title:target.title||'Untitled item',step:'photo-upload',message:syncErrorMessage(e)});
         }
-        target.driveSync=sync;
-        target.updatedAt=sync.updatedAt;
+        updates.set(target.id,{previous,sync});
       }
-      if(itemResults.length||failures.length)setItems(allItems);
+      saveDriveSyncUpdates(updates,failures);
       const remaining=getItems().map((item,index)=>({item,index,readiness:googleSyncItemReadiness(item,index),sync:normalizeDriveSync(item)})).filter(x=>x.readiness.readyForFutureSync&&x.sync.driveFolderId&&drivePhotoUploadNeeded(x.sync)).length;
       return {itemsProcessed:itemResults.length,filesHandled,filesUploaded,filesFound,failures,remaining,itemResults};
     }
@@ -3781,26 +4007,13 @@
     async function connectGoogleSheet(){
       if(!googleAccessTokenInfo?.accessToken){alert('Request test access first.');return}
       const title=String(getGoogleSyncSettings().sheetName||'Item Posting Inventory').trim()||'Item Posting Inventory';
-      const headers={Authorization:`Bearer ${googleAccessTokenInfo.accessToken}`};
       renderGoogleSheetStatus(`<p>Looking for Google Sheet <b>${escapeHtml(title)}</b>...</p>`);
       try{
-        const q=`name = '${title.replace(/'/g,"\\'")}' and mimeType = 'application/vnd.google-apps.spreadsheet' and trashed = false`;
-        const listRes=await fetch('https://www.googleapis.com/drive/v3/files?fields=files(id,name,webViewLink)&spaces=drive&q='+encodeURIComponent(q),{headers});
-        const listData=await listRes.json();
-        if(!listRes.ok)throw new Error(listData.error?.message||listRes.statusText);
-        let sheet=listData.files&&listData.files[0], action='found';
-        if(!sheet){
-          const createRes=await fetch('https://sheets.googleapis.com/v4/spreadsheets',{method:'POST',headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify({properties:{title},sheets:[{properties:{title:'Inventory'}}]})});
-          const createData=await createRes.json();
-          if(!createRes.ok)throw new Error(createData.error?.message||createRes.statusText);
-          sheet={id:createData.spreadsheetId,name:title,webViewLink:createData.spreadsheetUrl};
-          action='created';
-        }
-        const header=sheetsHeaderRow(),headerRange=inventorySheetRange(1,1,header.length);
-        const updateRes=await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(sheet.id)}/values/${encodeURIComponent(headerRange)}?valueInputOption=RAW`,{method:'PUT',headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify({range:headerRange,majorDimension:'ROWS',values:[header]})});
-        const updateData=await updateRes.json();
-        if(!updateRes.ok)throw new Error(updateData.error?.message||updateRes.statusText);
-        renderGoogleSheetStatus(`<p>Sheet <b>${escapeHtml(action)}</b>: <b>${escapeHtml(sheet.name)}</b><br>Header columns written: <b>${sheetsHeaderRow().length}</b><br>Sheet ID: <code>${escapeHtml(sheet.id)}</code>${sheet.webViewLink?`<br><a href="${escapeHtml(sheet.webViewLink)}" target="_blank" rel="noopener">Open sheet</a>`:''}</p>`);
+        const sheet=await findOrCreateGoogleSheet();
+        const header=sheetsHeaderRow();
+        const values=await readGoogleSheetInventory(sheet.id,header.length);
+        await updateGoogleSheetInventory(sheet.id,planGoogleSheetUpserts(header,[],values));
+        renderGoogleSheetStatus(`<p>Sheet <b>${escapeHtml(sheet.action)}</b>: <b>${escapeHtml(sheet.name)}</b><br>Header columns written: <b>${header.length}</b><br>Sheet ID: <code>${escapeHtml(sheet.id)}</code>${sheet.webViewLink?`<br><a href="${escapeHtml(sheet.webViewLink)}" target="_blank" rel="noopener">Open sheet</a>`:''}</p>`);
       }catch(e){
         renderGoogleSheetStatus(`<p><b>Sheet connection failed:</b> ${escapeHtml(e?.message||e)}</p>`);
       }
@@ -3809,9 +4022,10 @@
       const title=String(getGoogleSyncSettings().sheetName||'Item Posting Inventory').trim()||'Item Posting Inventory';
       const headers={Authorization:`Bearer ${googleAccessTokenInfo.accessToken}`};
       const q=`name = '${title.replace(/'/g,"\\'")}' and mimeType = 'application/vnd.google-apps.spreadsheet' and trashed = false`;
-      const listRes=await fetch('https://www.googleapis.com/drive/v3/files?fields=files(id,name,webViewLink)&spaces=drive&q='+encodeURIComponent(q),{headers});
+      const listRes=await fetch('https://www.googleapis.com/drive/v3/files?fields=nextPageToken,files(id,name,webViewLink)&pageSize=2&spaces=drive&q='+encodeURIComponent(q),{headers});
       const listData=await listRes.json();
       if(!listRes.ok)throw new Error(listData.error?.message||listRes.statusText);
+      if(listData.nextPageToken||listData.files?.length>1)throw new Error('More than one spreadsheet matches the selected title. Choose a unique title in Sync Settings.');
       let sheet=listData.files&&listData.files[0], action='found';
       if(!sheet){
         const createRes=await fetch('https://sheets.googleapis.com/v4/spreadsheets',{method:'POST',headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify({properties:{title},sheets:[{properties:{title:'Inventory'}}]})});
@@ -3828,28 +4042,53 @@
       const readyIds=new Set(items.map((item,index)=>googleSyncItemReadiness(item,index).readyForFutureSync?item.id:'').filter(Boolean));
       return rows.slice(1).filter(row=>readyIds.has(row[3])).slice(0,limit);
     }
+    async function readGoogleSheetInventory(sheetId,columnCount){
+      const range=`Inventory!A1:${sheetsColumnLabel(columnCount)}`;
+      const headers={Authorization:`Bearer ${googleAccessTokenInfo.accessToken}`};
+      const response=await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(sheetId)}/values/${encodeURIComponent(range)}?majorDimension=ROWS&valueRenderOption=FORMULA`,{headers});
+      const data=await response.json();
+      if(!response.ok)throw new Error(data.error?.message||response.statusText);
+      return data.values||[];
+    }
+    function planGoogleSheetUpserts(header,rows,existing){
+      const idColumn=3, columnCount=header.length;
+      if(existing.length&&String(existing[0]?.[idColumn]??'').trim()!==header[idColumn]){
+        throw new Error('This Inventory tab has no matching Item ID header. Choose the app’s inventory spreadsheet or a new test spreadsheet.');
+      }
+      const positions=new Map();
+      existing.slice(1).forEach((row,index)=>{
+        const itemId=String(row[idColumn]??'').trim();
+        if(itemId)positions.set(itemId,positions.has(itemId)?0:index+2);
+      });
+      let nextRow=Math.max(existing.length+1,2);
+      const ranges=[{range:inventorySheetRange(1,1,columnCount),values:[header]}];
+      for(const row of rows){
+        const itemId=String(row[idColumn]??'').trim();
+        const existingRow=positions.get(itemId);
+        if(existingRow===0)throw new Error(`Multiple Inventory rows have item ID ${itemId}. Resolve the duplicate rows before syncing this item.`);
+        const rowNumber=existingRow??nextRow++;
+        const values=Array.from({length:columnCount},(_,index)=>row[index]??'');
+        ranges.push({range:inventorySheetRange(rowNumber,rowNumber,columnCount),values:[values]});
+      }
+      return ranges;
+    }
+    async function updateGoogleSheetInventory(sheetId,ranges){
+      const headers={Authorization:`Bearer ${googleAccessTokenInfo.accessToken}`,'Content-Type':'application/json'};
+      const response=await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(sheetId)}/values:batchUpdate`,{
+        method:'POST',headers,body:JSON.stringify({valueInputOption:'RAW',data:ranges})
+      });
+      const data=await response.json();
+      if(!response.ok)throw new Error(data.error?.message||response.statusText);
+    }
     async function writeGoogleSheetRows(limit=3,label='first 3 ready rows',opts={}){
       if(!googleAccessTokenInfo?.accessToken){alert('Request test access first.');return}
       renderGoogleSheetRowsStatus(`<p>Preparing ${escapeHtml(label)}...</p>`);
       try{
         const sheet=await findOrCreateGoogleSheet();
-        const headers={Authorization:`Bearer ${googleAccessTokenInfo.accessToken}`,'Content-Type':'application/json'};
-        const header=sheetsHeaderRow(), rows=readySheetRows(limit);
-        const headerRange=inventorySheetRange(1,1,header.length);
-        const headerRes=await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(sheet.id)}/values/${encodeURIComponent(headerRange)}?valueInputOption=RAW`,{method:'PUT',headers,body:JSON.stringify({range:headerRange,majorDimension:'ROWS',values:[header]})});
-        const headerData=await headerRes.json();
-        if(!headerRes.ok)throw new Error(headerData.error?.message||headerRes.statusText);
-        const clearEnd=Math.max(rows.length+1,200);
-        const clearRange=inventorySheetRange(2,clearEnd,header.length);
-        const clearRes=await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(sheet.id)}/values/${encodeURIComponent(clearRange)}:clear`,{method:'POST',headers,body:'{}'});
-        const clearData=await clearRes.json();
-        if(!clearRes.ok)throw new Error(clearData.error?.message||clearRes.statusText);
-        if(rows.length){
-          const writeRange=inventorySheetRange(2,rows.length+1,header.length);
-          const writeRes=await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(sheet.id)}/values/${encodeURIComponent(writeRange)}?valueInputOption=RAW`,{method:'PUT',headers,body:JSON.stringify({range:writeRange,majorDimension:'ROWS',values:rows})});
-          const writeData=await writeRes.json();
-          if(!writeRes.ok)throw new Error(writeData.error?.message||writeRes.statusText);
-        }
+        const header=sheetsHeaderRow();
+        const existing=await readGoogleSheetInventory(sheet.id,header.length);
+        const rows=readySheetRows(limit);
+        await updateGoogleSheetInventory(sheet.id,planGoogleSheetUpserts(header,rows,existing));
         const writtenIds=new Set(rows.map(row=>row[3]).filter(Boolean));
         if(writtenIds.size){
           const items=getItems(), now=new Date().toISOString();
@@ -3866,9 +4105,9 @@
           });
           if(changed)setItems(items);
         }
-        renderGoogleSheetRowsStatus(`<p>Wrote <b>${rows.length}</b> row(s) for ${escapeHtml(label)} to <b>${escapeHtml(sheet.name)}</b>. Cleared rows 2-${clearEnd}.${sheet.webViewLink?`<br><a href="${escapeHtml(sheet.webViewLink)}" target="_blank" rel="noopener">Open sheet</a>`:''}</p>`);
+        renderGoogleSheetRowsStatus(`<p>Wrote <b>${rows.length}</b> row(s) for ${escapeHtml(label)} to <b>${escapeHtml(sheet.name)}</b>.${sheet.webViewLink?`<br><a href="${escapeHtml(sheet.webViewLink)}" target="_blank" rel="noopener">Open sheet</a>`:''}</p>`);
         refreshBackupViews();
-        return {sheet,rowsWritten:rows.length,clearEnd};
+        return {sheet,rowsWritten:rows.length};
       }catch(e){
         if(opts.throwOnError)throw e;
         renderGoogleSheetRowsStatus(`<p><b>Row write failed:</b> ${escapeHtml(e?.message||e)}</p>`);
@@ -4066,6 +4305,7 @@
       const hasMedia=!!(photo.fullPhotoMediaId||photo.mediaId);
       const hasData=!!photo.dataUrl;
       const isThumb=!!photo.optimizedToThumbnail;
+      if(photo.remoteWorkspacePreview&&hasData&&!photo.originalDataUrl)return {label:'Shared workspace preview',mediaBacked:false,thumbnailOnly:true,localOnly:false,missing:false,ready:'shared_workspace_preview'};
       if(hasMedia && isThumb) return {label:'Media-backed full photo + inventory thumbnail',mediaBacked:true,thumbnailOnly:false,localOnly:false,missing:false,ready:'ready_from_media_library'};
       if(hasMedia && hasData) return {label:'Media-backed full/local photo',mediaBacked:true,thumbnailOnly:false,localOnly:false,missing:false,ready:'ready_from_media_library'};
       if(hasMedia) return {label:'Media-backed photo',mediaBacked:true,thumbnailOnly:false,localOnly:false,missing:false,ready:'ready_from_media_library'};
@@ -4081,14 +4321,15 @@
         photoCount:photos.length,
         mediaBacked:statuses.filter(s=>s.mediaBacked).length,
         thumbnailOnly:statuses.filter(s=>s.thumbnailOnly&&!s.mediaBacked).length,
+        sharedPreviews:statuses.filter(s=>s.ready==='shared_workspace_preview').length,
         localOnly:statuses.filter(s=>s.localOnly).length,
         missing:statuses.filter(s=>s.missing).length,
         labels:statuses.map(s=>s.label).join(' | '),
-        readiness:statuses.some(s=>s.missing)?'Needs photo recovery':statuses.some(s=>s.thumbnailOnly&&!s.mediaBacked)?'Thumbnail-only photos need full backup':statuses.every(s=>s.mediaBacked)?'Ready for Drive sync from media library':statuses.some(s=>s.localOnly)?'Ready, but copy to media library recommended':'No photos'
+        readiness:statuses.some(s=>s.missing)?'Needs photo recovery':statuses.some(s=>s.ready==='shared_workspace_preview')?'Shared workspace previews':statuses.some(s=>s.thumbnailOnly&&!s.mediaBacked)?'Thumbnail-only photos need full backup':statuses.every(s=>s.mediaBacked)?'Ready for Drive sync from media library':statuses.some(s=>s.localOnly)?'Ready, but copy to media library recommended':'No photos'
       };
     }
-    function storagePhotoMediaStatus(item){
-      return photoMediaStatus(getEffectiveStoragePhoto(item));
+    function storagePhotoMediaStatus(item,storagePhoto=getEffectiveStoragePhoto(item)){
+      return photoMediaStatus(storagePhoto);
     }
     function driveUploadAction(summary){
       if(summary.missing)return 'Recover missing photo records before Drive upload';
@@ -4097,22 +4338,26 @@
       if(summary.mediaBacked)return 'Upload full media-backed photos to Drive';
       return 'Add listing photos before Drive upload';
     }
-    function itemDrivePlan(item,index){
+    function itemDrivePlan(item,index,storagePhoto=getEffectiveStoragePhoto(item)){
       const summary=itemMediaStatusSummary(item);
       const folder=itemFolderName(item,index);
       const photoFiles=(item.photos||[]).map((shot,shotIndex)=>shotFileName(item,index,shot,shotIndex));
-      const storageFile=hasPhotoRef(getEffectiveStoragePhoto(item))?storagePhotoFileName(item,index):'';
+      const storageFile=hasPhotoRef(storagePhoto)?storagePhotoFileName(item,index):'';
       return {folder,photoFiles,storageFile,drivePath:suggestedDrivePath(folder),action:driveUploadAction(summary),summary};
     }
-    function googleSyncItemReadiness(item,index){
-      const settings=getGoogleSyncSettings(), plan=itemDrivePlan(item,index), media=plan.summary, storageStatus=storagePhotoMediaStatus(item), sync=driveSyncStatus(item);
+    function googleSyncItemReadiness(item,index,storagePhoto=getEffectiveStoragePhoto(item)){
+      const settings=getGoogleSyncSettings(), plan=itemDrivePlan(item,index,storagePhoto), media=plan.summary, storageStatus=storagePhotoMediaStatus(item,storagePhoto), sync=driveSyncStatus(item);
+      const sharedStoragePreview=storageStatus.ready==='shared_workspace_preview';
+      const hasSharedPreviews=media.sharedPreviews>0||sharedStoragePreview;
+      const originalsBackedUp=hasSharedPreviews&&!drivePhotoUploadNeeded(sync.sync)&&sync.sync.storagePhotoUploaded&&driveSyncLinksComplete(item,plan);
+      const listingReady=!!media.photoCount&&!media.missing&&(!media.thumbnailOnly||(originalsBackedUp&&media.thumbnailOnly===media.sharedPreviews));
       const checks=[
         {key:'sheetName',label:'Target Sheet name set',pass:!!String(settings.sheetName||'').trim(),required:true},
         {key:'driveRoot',label:'Target Drive root set',pass:!!String(settings.driveRootFolder||'').trim(),required:true},
         {key:'itemId',label:'Stable item ID present',pass:!!item.id,required:true},
         {key:'driveFolder',label:'Suggested Drive folder ready',pass:!!plan.folder&&!!plan.drivePath,required:true,value:plan.drivePath},
-        {key:'listingPhotos',label:'Listing photos upload-ready',pass:!!media.photoCount&&!media.missing&&!media.thumbnailOnly,required:true,value:media.readiness},
-        {key:'storagePhoto',label:'Storage photo status known',pass:!storageStatus.missing,required:true,value:storageStatus.label},
+        {key:'listingPhotos',label:'Listing photos available for backup or already backed up',pass:listingReady,required:true,value:originalsBackedUp?'Originals backed up in Drive':media.readiness},
+        {key:'storagePhoto',label:'Storage photo status known',pass:!storageStatus.missing&&(!sharedStoragePreview||originalsBackedUp),required:true,value:storageStatus.label},
         {key:'manualDriveProgress',label:'Manual Drive checklist progress tracked',pass:true,required:false,value:`${sync.done}/${sync.total} - ${sync.label}`}
       ];
       const blockers=checks.filter(c=>c.required&&!c.pass).map(c=>c.label);
@@ -4173,7 +4418,7 @@
       const orphanRecords=mediaRecords.filter(r=>!refs.has(r.id));
       const mediaBytes=mediaRecords.reduce((sum,r)=>sum+(Number(r.bytes)||0),0);
       const itemSummaries=items.map(itemMediaStatusSummary);
-      const storageStatuses=items.map(storagePhotoMediaStatus);
+      const storageStatuses=items.map(item=>storagePhotoMediaStatus(item));
       Object.values(storagePhotos).forEach(p=>storageStatuses.push(photoMediaStatus(p)));
       const itemPhotoTotal=itemSummaries.reduce((sum,s)=>sum+s.photoCount,0);
       const mediaBacked=itemSummaries.reduce((sum,s)=>sum+s.mediaBacked,0);
@@ -4574,27 +4819,25 @@
       const col=name=>rows[0].indexOf(name);
       let tableRows=rows.slice(1).map(r=>`<tr><td>${esc(r[col('Item Title')]||'Untitled')}</td><td>${esc(r[col('Suggested Drive Folder Name')]||'')}</td><td>${esc(r[col('Photo Count')]||'0')}</td><td>${esc(r[col('Listing Status')]||'')}</td><td>${esc(r[col('Storage Location')]||'')}</td></tr>`).join('')||'<tr><td colspan="5">No inventory items were included in this backup.</td></tr>';
       let mediaHits=0, fallbackHits=0, missingHits=0;
-      let itemSections=[];
+      const itemSections=[];
+      const loadPhoto=async photo=>{
+        const {dataUrl,fromMedia}=await rebuildBackupPhoto(photo);
+        if(!dataUrl)missingHits++;
+        else if(fromMedia)mediaHits++;
+        else fallbackHits++;
+        return escapeAttr(dataUrl);
+      };
       for(let index=0; index<itemsData.length; index++){
         const item=itemsData[index];
-        let effectiveStoragePhoto=getEffectiveStoragePhoto(item);
-        let storageData='';
-        if(effectiveStoragePhoto){
-          storageData=await bestPhotoDataUrlFromMedia(effectiveStoragePhoto);
-          if(storageData && (effectiveStoragePhoto.fullPhotoMediaId||effectiveStoragePhoto.mediaId))mediaHits++;
-          else if(storageData)fallbackHits++;
-          else missingHits++;
-        }
+        const effectiveStoragePhoto=getEffectiveStoragePhoto(item);
+        const storageData=effectiveStoragePhoto?await loadPhoto(effectiveStoragePhoto):'';
         let storageImg=storageData?`<figure><img src="${storageData}" alt="Storage location photo"><figcaption>Storage location photo · Suggested file: ${esc(storagePhotoFileName(item,index))}</figcaption></figure>`:'';
         let imgParts=[];
         for(let pi=0; pi<(item.photos||[]).length; pi++){
           const p=item.photos[pi];
-          const data=await bestPhotoDataUrlFromMedia(p);
+          const data=await loadPhoto(p);
           if(data){
-            if(p.fullPhotoMediaId||p.mediaId)mediaHits++; else fallbackHits++;
-            imgParts.push(`<figure><img src="${data}" alt="${esc(p.label||'photo')}"><figcaption>${esc(p.label||`Photo ${pi+1}`)} · Suggested file: ${esc(shotFileName(item,index,p,pi))}</figcaption></figure>`);
-          }else{
-            missingHits++;
+            imgParts.push(`<figure><img src="${data}" alt="${escapeAttr(p.label||'photo')}"><figcaption>${esc(p.label||`Photo ${pi+1}`)} · Suggested file: ${esc(shotFileName(item,index,p,pi))}</figcaption></figure>`);
           }
         }
         let checklist=[];
@@ -4614,7 +4857,85 @@
     $('exportSheetsDriveCsvBtn').onclick=()=>download(`item-posting-media-aware-sheets-drive-index-${VERSION}.csv`,toCsv(buildSheetsDriveRows()),'text/csv');
     $('exportManifestBtn').onclick=()=>download(`item-posting-media-aware-manifest-${VERSION}.json`,JSON.stringify(buildMediaManifest(),null,2));
     $('exportRebuildHtmlBtn').onclick=async()=>{try{const btn=$('exportRebuildHtmlBtn'); if(btn)btn.disabled=true; if($('mediaDbStatus'))$('mediaDbStatus').textContent='Building media-aware rebuild backup from IndexedDB/full-photo sources...'; const html=await buildRebuildHtmlMediaAware(); download(`item-posting-media-aware-rebuild-backup-${VERSION}.html`,html,'text/html'); if($('mediaDbStatus'))$('mediaDbStatus').textContent='Media-aware rebuild backup exported.';}catch(e){alert('Could not export media-aware rebuild backup: '+(e?.message||e)); console.error(e)}finally{const btn=$('exportRebuildHtmlBtn'); if(btn)btn.disabled=false;}};
-    $('importJsonBtn').onclick=()=>{let f=$('importFile').files?.[0];if(!f){alert('Choose a JSON backup first.');return}let reader=new FileReader();reader.onload=()=>{try{let b=JSON.parse(reader.result);if(!confirm('Import backup and replace local prototype data?'))return;if(!safeWrite(K.presets,b.presets||[]))return;if(!safeWrite(K.shots,b.shots||[]))return;if(!safeWrite(K.sessions,b.sessions||[]))return;if(!safeWrite(K.items,b.items||[]))return;mirrorInventoryCheckpoint(b.items||[],'JSON backup import');mirrorInventoryItemStore(b.items||[],'JSON backup import');if(!safeWrite(K.storagePresets,b.storagePresets||[]))return;if(!safeWrite(K.storageLocationPhotos,b.storageLocationPhotos||{}))return;if(!safeWrite(K.assistantRelaySettings,b.assistantRelaySettings||defaultAssistantRelaySettings()))return;if(!safeWrite(K.aiUsageLog,b.aiUsageLog||[]))return;if(!safeWrite(K.aiUsageSettings,b.aiUsageSettings||defaultAiUsageSettings()))return;if(!safeWrite(K.listingPreferences,b.listingPreferences||defaultListingPreferences()))return;if(!safeWrite(K.listingReviewRules,b.listingReviewRules||defaultListingReviewRules()))return;if(!safeWrite(K.googleSyncSettings,b.googleSyncSettings||defaultGoogleSyncSettings()))return;if(!safeWrite(K.googleWorkspaceState,b.googleWorkspaceState||{}))return;if(!safeWrite(K.googleApiSetup,b.googleApiSetup||defaultGoogleApiSetup()))return;if(!safeWrite(K.googleSyncHistory,b.googleSyncHistory||[]))return;if(!safeWrite(K.googleSyncRunLog,b.googleSyncRunLog||[]))return;renderPresets();renderShots();renderSessions();renderStoragePresets();renderAssistantRelaySettings();renderAiUsage();renderListingPreferences();renderGoogleSyncSettings();renderGoogleWorkspaceStatus();renderGoogleApiSetup();renderInventory();refreshBackupViews();alert('Backup imported.')}catch(e){alert('Could not import backup: '+e.message)}};reader.readAsText(f)};
+    function validateBackupRecords(backup){
+      const isRecord=value=>value&&typeof value==='object'&&!Array.isArray(value);
+      const isRecordList=value=>Array.isArray(value)&&value.every(isRecord);
+      if(!isRecordList(backup?.items))throw new Error('Choose an app backup containing an inventory items array.');
+      for(const [name,value] of Object.entries({presets:backup.presets,shots:backup.shots,sessions:backup.sessions})){
+        if(value!=null&&!isRecordList(value))throw new Error('Invalid backup records in '+name+'.');
+      }
+      const lists=[
+        ...backup.items.flatMap(item=>[item.photos,item.draftHistory,item.pricingResearch?.comparables]),
+        ...(backup.sessions||[]).map(session=>session.photos),
+      ];
+      if(lists.some(list=>list!=null&&!isRecordList(list)))throw new Error('Invalid photo, draft, or pricing records in the backup.');
+    }
+    function restoreBackupStorage(storage,entries){
+      const pending=entries.map(([key,value,fallback])=>{
+        const data=value??fallback;
+        const valid=Array.isArray(fallback)?Array.isArray(data):data&&typeof data==='object'&&!Array.isArray(data);
+        if(!valid)throw new Error('Invalid backup section: '+key);
+        return [key,JSON.stringify(data),storage.getItem(key)];
+      });
+      const written=[];
+      try{
+        for(const entry of pending){
+          storage.setItem(entry[0],entry[1]);
+          written.push(entry);
+        }
+      }catch(error){
+        try{
+          for(const [key] of written)storage.removeItem(key);
+          for(const [key,,previous] of written){
+            if(previous!==null)storage.setItem(key,previous);
+          }
+        }catch{
+          throw new Error('The import failed and rollback could not finish. Keep your backup file and review local data before retrying.');
+        }
+        throw new Error('The import failed. Previous local data was restored. '+error.message);
+      }
+    }
+    $('importJsonBtn').onclick=async()=>{
+      const button=$('importJsonBtn');
+      const file=$('importFile').files?.[0];
+      if(!file){alert('Choose a JSON backup first.');return}
+      button.disabled=true;
+      let imported=false;
+      try{
+        const b=JSON.parse(await file.text());
+        validateBackupRecords(b);
+        if(!confirm('Import this backup and replace the app data on this device?'))return;
+        const {items}=normalizeInventoryRecords(b.items);
+        restoreBackupStorage(localStorage,[
+          [K.presets,b.presets,[]],
+          [K.shots,b.shots,[]],
+          [K.sessions,b.sessions,[]],
+          [K.items,items,[]],
+          [K.storagePresets,b.storagePresets,[]],
+          [K.storageLocationPhotos,b.storageLocationPhotos,{}],
+          [K.assistantRelaySettings,b.assistantRelaySettings,defaultAssistantRelaySettings()],
+          [K.aiUsageLog,b.aiUsageLog,[]],
+          [K.aiUsageSettings,b.aiUsageSettings,defaultAiUsageSettings()],
+          [K.listingPreferences,b.listingPreferences,defaultListingPreferences()],
+          [K.listingReviewRules,b.listingReviewRules,defaultListingReviewRules()],
+          [K.googleSyncSettings,b.googleSyncSettings,defaultGoogleSyncSettings()],
+          [K.googleWorkspaceState,b.googleWorkspaceState,{}],
+          [K.googleApiSetup,b.googleApiSetup,defaultGoogleApiSetup()],
+          [K.googleSyncHistory,b.googleSyncHistory,[]],
+          [K.googleSyncRunLog,b.googleSyncRunLog,[]],
+        ]);
+        imported=true;
+        mirrorInventoryCheckpoint(items,'JSON backup import');
+        mirrorInventoryItemStore(items,'JSON backup import');
+        selectedItemId=null;
+        $('itemDetailForm').style.display='none';
+        $('itemDetailEmpty').style.display='block';
+        renderPresets();renderShots();renderSessions();renderStoragePresets();renderAssistantRelaySettings();renderAiUsage();renderListingPreferences();renderGoogleSyncSettings();renderGoogleWorkspaceStatus();renderGoogleApiSetup();renderInventory();refreshBackupViews();
+        alert('Backup imported.');
+      }catch(error){
+        alert((imported?'Backup saved locally, but the app could not refresh. Reopen the app. ':'Could not import backup: ')+error.message);
+      }finally{button.disabled=false}
+    };
     if($('migrateMediaBtn'))$('migrateMediaBtn').onclick=migrateExistingMediaToIndexedDb;
     if($('optimizeMediaRefsBtn'))$('optimizeMediaRefsBtn').onclick=optimizeInventoryPhotosToThumbnails;
     if($('restoreSelectedMediaBtn'))$('restoreSelectedMediaBtn').onclick=restoreSelectedItemFullPhotosFromMediaLibrary;
@@ -4759,7 +5080,8 @@
     async function optimizePhotoForRecovery(photo,meta){
       if(!photo||typeof photo!=='object')return false;
       let changed=false;
-      const original=photo.originalDataUrl||photo.dataUrl||photo.thumbnailDataUrl||'';
+      const hasLocalOriginal=!!(photo.fullPhotoMediaId||photo.mediaId)&&!photo.remoteWorkspacePreview;
+      const original=embeddedOriginalPhotoDataUrl(photo)||(hasLocalOriginal?photo.dataUrl||photo.thumbnailDataUrl||'':'');
       if(original){
         if(!photo.fullPhotoMediaId){
           const fullId=photo.mediaId||await storePhotoInMediaLibrary({...photo,dataUrl:original},{...meta,sourceKey:`${meta.sourceKey}:full:${original.length}`});
