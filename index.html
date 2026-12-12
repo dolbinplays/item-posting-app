@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#10161c" />
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="icon" href="./icons/app-icon.svg" type="image/svg+xml" />
-  <title>Item Posting Assistant v0.26.12.04.11</title>
+  <title>Item Posting Assistant v0.26.12.04.12</title>
   <style>
     :root{
       --bg:#0f172a;--panel:#111827;--soft:#1f2937;--text:#f8fafc;--muted:#cbd5e1;
@@ -289,6 +289,14 @@
     .disclosure-content {padding:0 12px 12px}
     .inventory-count {margin:11px 0 0;color:var(--muted);font-size:.86rem;font-weight:620}
     .inventory-primary button {flex:0 1 auto}
+    .listing-photo-import {margin:10px 0 14px;padding:12px;scroll-margin-top:120px}
+    .listing-photo-import[hidden],.listing-photo-import [hidden] {display:none}
+    .listing-photo-import .shots {grid-template-columns:repeat(auto-fit,minmax(min(145px,100%),1fr))}
+    .listing-photo-import .shot-card img {object-fit:contain;background:var(--surface,#020617)}
+    .listing-photo-import .shot-card strong {display:block;overflow-wrap:anywhere}
+    .listing-photo-import .shot-card button {flex:1 1 auto}
+    .listing-photo-import-actions button[type="submit"] {flex:2 1 155px}
+    .listing-photo-import-actions button[type="button"] {flex:1 1 80px}
     .inventory-compact-item,.workstation-item {background:var(--field);border-color:var(--border);border-radius:9px}
     .workstation-item.needs-review {border-color:var(--border);border-left:3px solid var(--warn);background:var(--field)}
     .inventory-compact-item.active,.workstation-item.active {border-color:var(--accent);background:#203632;box-shadow:none}
@@ -325,7 +333,7 @@
       <img src="./icons/app-icon.svg" width="44" height="44" alt="">
       <div>
         <h1>Item Posting Assistant</h1>
-        <p class="eyebrow">v0.26.12.04.11</p>
+        <p class="eyebrow">v0.26.12.04.12</p>
       </div>
     </header>
 
@@ -468,6 +476,25 @@
       <div class="grid sidebar">
         <div class="card">
           <h2>Inventory</h2>
+          <div class="actions inventory-primary">
+            <button id="newItemFromFilesBtn" class="primary" type="button" aria-expanded="false" aria-controls="listingPhotoImport">New item</button>
+            <button id="newItemFromShotsBtn" class="secondary" type="button">Create item from captures</button>
+          </div>
+          <section id="listingPhotoImport" class="result-box listing-photo-import" aria-labelledby="listingPhotoImportHeading" hidden>
+            <h3 id="listingPhotoImportHeading" tabindex="-1">New item from photos</h3>
+            <form id="listingPhotoImportForm">
+              <label class="small" for="listingPhotoImportTitle">Item title (optional)</label>
+              <input id="listingPhotoImportTitle" placeholder="e.g. Folding camp chair" maxlength="200">
+              <input id="listingPhotoFile" type="file" accept="image/*" multiple hidden>
+              <div class="actions"><button id="chooseListingPhotosBtn" class="secondary" type="button">Choose photos</button></div>
+              <p id="listingPhotoImportStatus" class="note" role="status">Choose photos from your gallery or Files.</p>
+              <div id="listingPhotoImportPreview" class="shots"></div>
+              <div class="actions listing-photo-import-actions">
+                <button id="saveListingPhotoImportBtn" class="primary" type="submit" disabled>Create item and draft</button>
+                <button id="cancelListingPhotoImportBtn" class="secondary" type="button">Cancel</button>
+              </div>
+            </form>
+          </section>
           <input id="inventorySearch" aria-label="Search inventory" placeholder="Search inventory">
           <div class="inventory-quick-filters" role="group" aria-label="Quick status filters">
             <button type="button" data-inventory-status="all" aria-pressed="true">All</button>
@@ -477,7 +504,6 @@
           </div>
           <div id="inventoryCount" class="inventory-count" role="status">0 items</div>
           <div id="inventoryPicker" class="inventory-results"><div id="inventoryList" class="inventory-compact-list"></div></div>
-          <div class="actions inventory-primary"><button id="newItemFromShotsBtn" class="primary">Create item from captures</button></div>
           <details class="ui-disclosure">
             <summary>Filters and sort</summary>
             <div class="disclosure-content">
@@ -1001,7 +1027,7 @@
   <script>
   (()=>{
     'use strict';
-    const VERSION='v0.26.12.04.11';
+    const VERSION='v0.26.12.04.12';
     const LOCAL_PREVIEW_MAX_W=240,LOCAL_PREVIEW_MAX_H=180,LOCAL_PREVIEW_QUALITY=.48;
     const K={presets:'ipa_presets',selected:'ipa_selected_preset',shots:'ipa_current_shots',sessions:'ipa_sessions',items:'ipa_items',storagePresets:'ipa_storage_presets',storageLocationPhotos:'ipa_storage_location_photos',assistantRelaySettings:'ipa_assistant_relay_settings',aiUsageLog:'ipa_ai_usage_log',aiUsageSettings:'ipa_ai_usage_settings',googleSyncSettings:'ipa_google_sync_settings',googleWorkspaceState:'ipa_google_workspace_state',googleApiSetup:'ipa_google_api_setup',googleReconnectPreference:'ipa_google_reconnect_preference',deviceRole:'ipa_device_role',listingPreferences:'ipa_listing_preferences',listingReviewRules:'ipa_listing_review_rules',googleSyncHistory:'ipa_google_sync_history',googleSyncRunLog:'ipa_google_sync_run_log',lastTab:'ipa_last_tab'};
     const $=id=>document.getElementById(id);
@@ -1946,7 +1972,18 @@
       renderInventory();if(selectedItemId)loadItem(selectedItemId);refreshBackupViews();await renderStorageUsage();await renderInventoryCheckpointStatus();
       alert(`Safe housekeeping complete.\n\nGuided workflow checkpoints removed: ${draftRemoved}\nOld saved capture sessions removed: ${sessionsRemoved}\n\nManual saved draft versions, inventory items, and item photos were kept.`);
     }
-    let selectedItemId=null, activeRepairContext=null; const getItems=()=>read(K.items,[]), setItems=v=>{let next=Array.isArray(v)?v:[];pruneInventoryDraftHistoriesForStorage(next);mirrorInventoryCheckpoint(next,'inventory save attempt');mirrorInventoryItemStore(next,'inventory save attempt');if(safeWrite(K.items,next)){refreshBackupViews();return true}return false}, getField=idv=>$(idv).value.trim();
+    let selectedItemId=null, activeRepairContext=null;
+    const getItems=()=>read(K.items,[]), getField=idv=>$(idv).value.trim();
+    function setItems(items,{mirrorOnFailure=true}={}){
+      const next=Array.isArray(items)?items:[];
+      pruneInventoryDraftHistoriesForStorage(next);
+      if(!mirrorOnFailure&&!safeWrite(K.items,next))return false;
+      mirrorInventoryCheckpoint(next,'inventory save attempt');
+      mirrorInventoryItemStore(next,'inventory save attempt');
+      if(mirrorOnFailure&&!safeWrite(K.items,next))return false;
+      refreshBackupViews();
+      return true;
+    }
     function saveItemObject(item){if(!item?.id)return false;let items=getItems(),index=items.findIndex(i=>i.id===item.id);if(index<0)return false;items[index]=item;let saved=setItems(items);if(saved)scheduleGoogleWorkspacePush('saved item update');return saved}
     const ITEM_WORKFLOW_STAGES=[['photos','1. Photos & Watermark'],['details','2. Item Details & AI'],['pricing','3. Pricing Research'],['storage','4. Storage Location'],['draft','5. Marketplace Draft']];
     let itemWorkflowOpenStage='';
@@ -2363,26 +2400,157 @@
       lines.push('Please review the photos and message me with any questions.');
       return{fbTitle:title,fbPrice:moneyText(item.price),fbDescription:lines.join('\n\n'),fbPickup:pickup+'.'}
     }
+    function newInventoryDraft(photos,title){
+      const createdAt=new Date().toISOString();
+      const item={id:id('item'),title,price:'',condition:'Used - Good',status:'Draft',brand:'',model:'',itemType:'',color:'',dimensions:'',material:'',testedStatus:'',missingParts:'',keywords:'',category:'',accessories:'',flaws:'',storage:'',notes:'',assistantNotes:'',assistantSuggestions:[],pricingResearch:defaultPricingResearch(),saleTracking:defaultSaleTracking(),draftTone:'friendly',pickupMode:'Local pickup preferred',draftHistory:[],watermarkSettings:defaultWatermarkSettings(),storagePhoto:null,driveSync:defaultDriveSync(),createdAt,updatedAt:createdAt,photos};
+      return Object.assign(item,generateDraft(item));
+    }
+    function openNewInventoryItem(item){
+      scheduleGoogleWorkspacePush('new inventory item');
+      showScreen('inventory');
+      loadItem(item.id);
+    }
     async function createItemFromShots(shots,titleHint){
       if(!shots||!shots.length){alert('Capture at least one photo first.');return}
       try{
         const buttons=[$('createItemBtn'),$('newItemFromShotsBtn')].filter(Boolean);buttons.forEach(b=>b.disabled=true);
         $('captureStatus').textContent='Creating inventory item...';
         if(!setShots(shots))return;
-        shots=getShots();
-        let items=getItems(),title=(titleHint||$('sessionName').value||'').trim()||`Inventory item ${items.length+1}`;
-        let item={id:id('item'),title,price:'',condition:'Used - Good',status:'Draft',brand:'',model:'',itemType:'',color:'',dimensions:'',material:'',testedStatus:'',missingParts:'',keywords:'',category:'',accessories:'',flaws:'',storage:'',notes:'',assistantNotes:'',assistantSuggestions:[],pricingResearch:defaultPricingResearch(),saleTracking:defaultSaleTracking(),draftTone:'friendly',pickupMode:'Local pickup preferred',draftHistory:[],watermarkSettings:defaultWatermarkSettings(),storagePhoto:null,driveSync:defaultDriveSync(),createdAt:new Date().toISOString(),updatedAt:new Date().toISOString(),photos:await compactShots(shots)};
-        Object.assign(item,generateDraft(item));
-        items.push(item);
-        if(!setItems(items))return;
-        scheduleGoogleWorkspacePush('new inventory item');
-        selectedItemId=item.id;renderInventory();loadItem(item.id);showScreen('inventory');
+        const photos=await compactShots(getShots()),items=getItems();
+        const title=(titleHint||$('sessionName').value||'').trim()||`Inventory item ${items.length+1}`;
+        const item=newInventoryDraft(photos,title);
+        if(!setItems([...items,item]))return;
+        openNewInventoryItem(item);
         $('captureStatus').textContent=`Inventory item created: ${title}`;
         alert(`Inventory item created: ${title}`);
       }catch(e){storageError(e)}
       finally{[$('createItemBtn'),$('newItemFromShotsBtn')].filter(Boolean).forEach(b=>b.disabled=false)}
     }
     async function createItemFromCurrentShots(){let shots=getShots();if(!shots.length){alert('Capture at least one photo first, or use Create Item from a saved session.');return}await createItemFromShots(shots,$('sessionName').value.trim())}
+
+    const LISTING_PHOTO_EXTENSIONS={'image/jpeg':'jpg','image/png':'png','image/webp':'webp','image/gif':'gif','image/avif':'avif','image/bmp':'bmp','image/heic':'heic','image/heif':'heif'};
+    let listingPhotoSelection=[],listingPhotoImportBusy=false;
+
+    function renderListingPhotoImport(){
+      const preview=$('listingPhotoImportPreview');
+      preview.replaceChildren();
+      $('listingPhotoImportTitle').disabled=listingPhotoImportBusy;
+      $('chooseListingPhotosBtn').disabled=listingPhotoImportBusy;
+      $('chooseListingPhotosBtn').textContent=listingPhotoSelection.length?'Choose more photos':'Choose photos';
+      $('cancelListingPhotoImportBtn').disabled=listingPhotoImportBusy;
+      $('saveListingPhotoImportBtn').disabled=listingPhotoImportBusy||!listingPhotoSelection.length;
+      listingPhotoSelection.forEach(({file,dataUrl},index)=>{
+        const name=escapeAttr(file.name);
+        const card=document.createElement('div');
+        card.className='shot-card';
+        card.innerHTML=`<img src="${escapeAttr(dataUrl)}" alt="">
+          <div class="shot-card-body"><strong>${name}</strong><div class="actions">
+            <button class="secondary" type="button" data-import-primary aria-label="${index?'Set primary':'Primary photo'}: ${name}" ${!index||listingPhotoImportBusy?'disabled':''}>${index?'Set primary':'Primary'}</button>
+            <button class="secondary" type="button" data-import-remove aria-label="Remove ${name}" ${listingPhotoImportBusy?'disabled':''}>Remove</button>
+          </div></div>`;
+        card.querySelector('[data-import-primary]').onclick=()=>{
+          listingPhotoSelection.unshift(...listingPhotoSelection.splice(index,1));
+          renderListingPhotoImport();
+          preview.querySelector('[data-import-remove]').focus();
+          $('listingPhotoImportStatus').textContent=`${file.name} is the primary photo.`;
+        };
+        card.querySelector('[data-import-remove]').onclick=()=>{
+          listingPhotoSelection.splice(index,1);
+          renderListingPhotoImport();
+          const remaining=preview.querySelectorAll('[data-import-remove]');
+          (remaining[Math.min(index,remaining.length-1)]||$('chooseListingPhotosBtn')).focus();
+          $('listingPhotoImportStatus').textContent=listingPhotoSelection.length?`${listingPhotoSelection.length} selected.`:'Choose photos from your gallery or Files.';
+        };
+        preview.appendChild(card);
+      });
+    }
+    function closeListingPhotoImport(){
+      listingPhotoSelection=[];
+      $('listingPhotoImportForm').reset();
+      $('listingPhotoImportStatus').textContent='Choose photos from your gallery or Files.';
+      $('listingPhotoImport').hidden=true;
+      $('newItemFromFilesBtn').setAttribute('aria-expanded','false');
+      renderListingPhotoImport();
+    }
+    async function selectListingPhotoFiles(event){
+      const files=Array.from(event.target.files||[]);
+      event.target.value='';
+      if(!files.length||listingPhotoImportBusy)return;
+      listingPhotoImportBusy=true;
+      renderListingPhotoImport();
+      const status=$('listingPhotoImportStatus'),unreadable=[];
+      status.textContent='Preparing photo previews…';
+      for(const file of files){
+        try{
+          const extension=file.name.match(/\.([^.]+)$/)?.[1].toLowerCase().replace(/^jpeg$/,'jpg');
+          const mimeType=file.type&&file.type!=='application/octet-stream'?file.type:
+            Object.keys(LISTING_PHOTO_EXTENSIONS).find(type=>LISTING_PHOTO_EXTENSIONS[type]===extension);
+          if(!Object.prototype.hasOwnProperty.call(LISTING_PHOTO_EXTENSIONS,mimeType)||!file.size)throw new Error('Unsupported photo');
+          const blob=file.type===mimeType?file:file.slice(0,file.size,mimeType);
+          const dataUrl=await makeBlobThumbnailDataUrl(blob,LOCAL_PREVIEW_MAX_W,LOCAL_PREVIEW_MAX_H,LOCAL_PREVIEW_QUALITY);
+          listingPhotoSelection.push({file,blob,dataUrl});
+        }catch{
+          unreadable.push(file.name||'Unnamed file');
+        }
+      }
+      listingPhotoImportBusy=false;
+      renderListingPhotoImport();
+      status.textContent=`${listingPhotoSelection.length} selected.${unreadable.length?` Could not open ${unreadable.join(', ')}. Try a JPEG or PNG copy.`:''}`;
+    }
+    async function saveListingPhotoImport(event){
+      event.preventDefault();
+      if(listingPhotoImportBusy||!listingPhotoSelection.length)return;
+      const title=$('listingPhotoImportTitle').value.trim();
+      listingPhotoImportBusy=true;
+      renderListingPhotoImport();
+      const status=$('listingPhotoImportStatus'),photos=[];
+      status.textContent='Saving photos and creating your draft…';
+      let saved=false;
+      try{
+        const item=newInventoryDraft(photos,title||`Inventory item ${getItems().length+1}`);
+        for(const {file,blob,dataUrl} of listingPhotoSelection){
+          const captureId=id('imported_photo'),label=file.name.replace(/\.[^.]+$/,'')||`Photo ${photos.length+1}`;
+          const photo=await attachOriginalPhotoMedia(
+            {captureId,label,dataUrl,source:'imported-file',originalMimeType:blob.type,optimized:true,optimizedToThumbnail:true},
+            blob,
+            {kind:'inventory-photo',itemId:item.id,itemTitle:item.title}
+          );
+          if(!photo.highQualityOriginalAvailable)throw new Error(`Could not save the original for ${file.name}. Your selection is ready to retry.`);
+          photos.push(photo);
+        }
+        // An unsuccessful import must not leave a recovery record for rolled-back media.
+        saved=setItems([...getItems(),item],{mirrorOnFailure:false});
+        if(!saved){
+          status.textContent='Could not save the item. Your selection is ready to retry.';
+          return;
+        }
+        closeListingPhotoImport();
+        openNewInventoryItem(item);
+        $('inventoryEditorHeading').focus();
+      }catch(error){
+        if(saved){console.error(error);return}
+        status.textContent=error.message||'Could not create the item. Your selection is ready to retry.';
+      }finally{
+        if(!saved&&photos.length){
+          try{await mediaDeleteMany(photos.map(photo=>photo.mediaId))}
+          catch(error){console.warn('Could not clear unlinked imported media',error)}
+        }
+        listingPhotoImportBusy=false;
+        renderListingPhotoImport();
+      }
+    }
+    $('newItemFromFilesBtn').onclick=()=>{
+      $('listingPhotoImport').hidden=false;
+      $('newItemFromFilesBtn').setAttribute('aria-expanded','true');
+      $('listingPhotoImportHeading').focus();
+    };
+    $('chooseListingPhotosBtn').onclick=()=>$('listingPhotoFile').click();
+    $('listingPhotoFile').onchange=selectListingPhotoFiles;
+    $('listingPhotoImportForm').onsubmit=saveListingPhotoImport;
+    $('cancelListingPhotoImportBtn').onclick=()=>{
+      closeListingPhotoImport();
+      $('newItemFromFilesBtn').focus();
+    };
     function photoDisplayDataUrl(photo){return photo?.watermarkedPreviewDataUrl||photo?.watermarkedDataUrl||photo?.dataUrl||photo?.thumbnailDataUrl||''}
     function itemPriceNum(item){let raw=String(item.price||item.fbPrice||'').replace(/[^0-9.]/g,'');let n=Number(raw);return Number.isFinite(n)?n:0}
     function itemSearchBlob(item){let pricing=normalizePricingResearch(item);return [item.title,item.status,item.condition,item.brand,item.model,item.itemType,item.color,item.dimensions,item.material,item.testedStatus,item.missingParts,item.keywords,item.storage,item.notes,item.category,item.accessories,item.flaws,item.fbTitle,item.fbDescription,item.fbPickup,pricing.marketplaceGuidance,pricing.notes,...pricing.comparables.flatMap(c=>[c.marketplace,c.title,c.notes])].join(' ').toLowerCase()}
@@ -3026,6 +3194,7 @@
           const linked=await attachOriginalPhotoMedia(photo,rotatedOriginal,{sourceKey:`rotated:${photo.captureId||id('photo')}:${Date.now()}`,kind:'rotated-high-quality-original',label:photo.label,itemId:item.id,itemTitle:item.title});
           Object.assign(photo,lightweightPhotoRecord(linked));
         }
+        if(photo.originalMimeType)photo.originalMimeType='image/jpeg';
         if(photo.watermarkedMediaId){try{await mediaDeleteMany([photo.watermarkedMediaId])}catch{}}
         delete photo.watermarkedDataUrl;delete photo.watermarkedPreviewDataUrl;delete photo.watermarkedMediaId;delete photo.watermark;delete photo.watermarkedAt;
         item.driveSync={...normalizeDriveSync(item),mediaUploadQuality:''};item.updatedAt=new Date().toISOString();
@@ -4293,7 +4462,11 @@
     function toCsv(rows){return rows.map(r=>r.map(csvEscape).join(',')).join('\n')}
     function safeName(v){return String(v||'untitled-item').trim().toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,60)||'untitled-item'}
     function itemFolderName(item,index){let date=(item.createdAt||new Date().toISOString()).slice(0,10);return `${String(index+1).padStart(3,'0')}-${date}-${safeName(item.title)}`}
-    function shotFileName(item,index,shot,shotIndex){let label=safeName(shot?.label||`photo-${shotIndex+1}`);return `${itemFolderName(item,index)}-${String(shotIndex+1).padStart(2,'0')}-${label}-best-available.jpg`}
+    function shotFileName(item,index,shot,shotIndex){
+      const label=safeName(shot?.label||`photo-${shotIndex+1}`);
+      const extension=Object.prototype.hasOwnProperty.call(LISTING_PHOTO_EXTENSIONS,shot?.originalMimeType)?LISTING_PHOTO_EXTENSIONS[shot.originalMimeType]:'jpg';
+      return `${itemFolderName(item,index)}-${String(shotIndex+1).padStart(2,'0')}-${label}-best-available.${extension}`;
+    }
     function storagePhotoFileName(item,index){return `${itemFolderName(item,index)}-storage-location-best-available.jpg`}
     function photoMediaStatus(photo){
       if(!photo) return {label:'Missing',mediaBacked:false,thumbnailOnly:false,localOnly:false,missing:true,ready:'missing'};
